@@ -1,0 +1,169 @@
+import React, { useEffect, useState } from 'react'
+import MonthSelect from '../monthSelect';
+
+function Home() {
+  let monthInit = (new Date().getMonth()+1).toString().padStart(2,"0");
+  
+
+  const [today,setToday] = useState({income:0,profit:0});
+  const [monthV,setMonthV] = useState({income:0,profit:0});
+  const [month,setMonth] = useState(monthInit);
+  const [rows,setRows] = useState({});
+  const [reportData,setReportData] = useState({});
+  const [pages,setPages] = useState(0);
+  const [currentPage,setCurrentPage] = useState(0);
+
+  useEffect(()=>{
+    getPages();
+    fetchrows(month,0);
+    getTotal();
+    getReportData();
+  },[month]);
+
+  async function getReportData() {
+    const time = new Date();
+    const dateMonth = `${time.getFullYear().toString()}-${month}`;
+    const monthData = await window.db.getTotal(dateMonth);
+    setReportData({income: monthData.income,profit:monthData.income-monthData.cost});
+  }
+  async function getPages() {
+    setCurrentPage(0);
+    const time = new Date();
+    const dateMonth = `${time.getFullYear().toString()}-${month}`;
+    const data = await window.db.getPages(dateMonth);
+    const count = Math.ceil(data.pages/10);
+    console.log("call");
+    setPages(count);
+    
+  }
+
+  async function getTotal() {
+    const time = new Date();
+    const dateMonth = `${time.getFullYear().toString()}-${(time.getMonth()+1).toString().padStart(2,'0')}`;
+    const day = ""+dateMonth+"-"+time.getDate().toString().padStart(2,"0")+"";
+    const todayTotal = await window.db.getTotalDay(day);
+    const monthTotal = await window.db.getTotal(dateMonth);
+
+        console.log(todayTotal)
+
+      if(todayTotal.income == null){
+        todayTotal.income = 0;
+      }
+      if(todayTotal.cost == null){
+        todayTotal.cost = 0;
+      }
+      if(monthTotal.income == null){
+        monthTotal.income = 0;
+      }
+      if(monthTotal.cost == null){
+        monthTotal.cost = 0;
+      }
+    setToday({income:todayTotal.income,profit:todayTotal.income - todayTotal.cost});
+    setMonthV({income:monthTotal.income,profit:monthTotal.income - todayTotal.cost});
+  }
+
+  async function fetchrows(val,ft){
+    const time = new Date();
+    const d = `${time.getFullYear().toString()}-${val.toString().padStart(2,'0')}`;
+    const rows = await window.db.getSale(d,ft);
+    const itemsObj = {};
+    rows.forEach(item => {
+      if(!itemsObj[item.sale_id]) itemsObj[item.sale_id] = [];
+      itemsObj[item.sale_id].push(item);
+    });
+    setRows(itemsObj);
+    console.log(itemsObj);
+  }
+  
+  async function handlePages(page) {
+    const offset = page*10;
+    setCurrentPage(page);
+    fetchrows(month,offset)
+  }
+  return (
+      <div className="home">
+        <div className="head-box">
+        <p className='income-txt'>Today Sale : <span className="inc-val">Rs {today.income}</span></p>
+        <p className='income-txt'>Today Profit : <span className="inc-val"> Rs {today.profit}</span></p>
+      </div>
+
+      <div className="head-box">
+        <p className='income-txt'>This Month Sale : <span className="inc-val">Rs {monthV.income}</span></p>
+        <p className='income-txt'>This Month Profit : <span className="inc-val"> Rs {monthV.profit}</span></p>
+      </div>
+
+      <h2 className='report-txt'>Report</h2>
+      <p className='month-txt'>Month : <MonthSelect month={month} setMonth={setMonth} fetchrows={fetchrows}/>
+        </p>
+         {(Object.keys(rows).length === 0) ? <div className='emp'>No Sales</div> : 
+        <>
+         <p className='income-stxt'>Income in selected month :<span className="inc-val"> Rs. {reportData.income}</span></p>
+         <p className='income-stxt'>Profit in selected month :<span className="inc-val"> Rs. {reportData.profit}</span></p>
+        <div className='page-buttons'>
+        { pages !=0 ? Array.from({length:pages}).map((_,index)=>{
+          
+          return <button className="page" key={index} onClick={()=>handlePages(index)} style={
+            currentPage == index ? {
+              backgroundColor:"#0d47a1",color:"#ffffff"
+            } : {backgroundColor:"#fff"} 
+          }
+          >
+            {index+1}
+          </button>
+          
+        }):""
+        }
+        </div>
+        <table className='item-table'>
+          <thead>
+            <tr>
+          <th>Item Name</th>
+          <th>Quantitiy</th>
+          <th>Price</th>
+          <th>Sale Price</th>
+          <th>Total Sale</th>
+          <th>Sold Date Time</th>
+          </tr>
+          </thead>
+          <tbody>
+           {
+            Object.entries(rows).map(([entry,items])=>{
+              let total = 0;
+              return <>
+              <tr>
+                <td className='sale-id' colSpan={6}>SALE_ID : {entry}</td>
+              </tr>
+              
+              
+              {items.map(item => {
+                 total += item.sale_price*item.qty;
+                 return <tr>
+                    <td>{item.title}</td>
+                    <td>{item.qty}</td>
+                    <td>{item.price}</td>
+                    <td>{item.sale_price}</td>
+                    <td>{item.sale_price*item.qty}</td>
+                    <td>{item.created_at}</td>
+                   </tr> 
+              })}
+              <tr>
+                <td className='total-amount'>Total Bill</td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td className='total-bill'>{total}</td>
+                <td></td>
+              </tr>
+             </>
+            })
+           }
+          
+          </tbody>
+        </table></>
+        }
+        
+      </div>
+  )
+}
+
+export default Home

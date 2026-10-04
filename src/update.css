@@ -1,0 +1,106 @@
+
+.edit-table{
+    width: 100%;
+    border: 2px solid #d8d8d8;
+    margin-top: 10px;
+    margin-bottom: 20px;
+}
+.edit-table th{
+    color: #333333;
+    background-color: #ffffff;
+}
+.edit-table tr{
+    background-color: #d2e4ff;
+    font-size: 16px;
+    color: #000000;
+    font-weight: 700;
+}
+.available{
+    background-color: rgb(62, 252, 62);
+    color: #000;
+    font-weight: 700;
+    text-align: center;
+}
+.up-btn{
+    background-color: #0d47a1;
+    color: #fff;
+    padding: 5px;
+    border-radius: 5px;
+    margin: 5px;
+    outline: none;
+    border: none;
+    cursor: pointer;
+}
+.del-btn{
+     background-color: rgb(219, 0, 0);
+    color: #fff;
+    padding: 5px;
+    border-radius: 5px;
+    margin: 5px;
+    outline: none;
+    border: none;
+    cursor: pointer;
+}
+.popup-fix{
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 100vh;
+    width: 100%;
+    background-color: rgba(0, 0, 0, 0.662);
+    display: block;
+}
+.popup{
+  position: relative;
+  width: 600px;
+  background: #2d2d2d;
+  display: flex;
+  flex-direction: column;
+  color: white;
+  padding: 10px;
+  z-index: 99;
+  margin: 0 auto;
+  margin-top: 100px;
+}
+.popup-up{
+    padding: 8px;
+    background-color: #0d47a1;
+    color: #fff;
+    border: none;
+    font-size: 16px;
+    font-weight: 600;
+    margin-top: 10px;
+    cursor: pointer;
+}
+.popup-close{
+    padding: 8px;
+    background-color: rgb(199, 0, 0);
+    color: #fff;
+    border: none;
+    font-size: 16px;
+    font-weight: 600;
+    margin-top: 10px;
+    cursor: pointer;
+}
+.popup input{
+    padding: 5px;
+    margin-bottom: 5px;
+    margin-top: 2px;
+    border-radius: 10px;
+}
+.popup input:focus{
+  outline: none;
+  border: none;
+}
+.popup label{
+    margin-top: 10px;
+}
+.alertbox{
+    position: fixed;
+    min-width: 300px;
+    padding: 10px;
+    bottom: 20px;
+    margin: 0 auto;
+    background-color: #0d47a1;
+    color: #fff;
+}

@@ -1,0 +1,271 @@
+// main/db.js
+import path, { resolve } from "path";
+import { app } from "electron";
+const sqlite3 = require("C:/node_modules_global/node_modules/sqlite3").verbose();
+
+const dbPath = path.join(app.getPath("userData"), "shop.sqlite");
+let db;
+
+export function initDatabase() {
+
+  return new Promise((resolve,reject)=>{
+    db = new sqlite3.Database(dbPath);
+    db.run("PRAGMA foreign_keys = ON");
+    db.serialize(() => {
+      db.run(
+    `CREATE TABLE IF NOT EXISTS company (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT,
+      created_at DATETIME DEFAULT (datetime('now','localtime'))
+    )`,
+    logErr("company")
+  );
+  db.run(
+    `CREATE TABLE IF NOT EXISTS items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT,
+      des TEXT,
+      price INTEGER,
+      sale_price INTEGER,
+      category TEXT,
+      company TEXT,
+      img TEXT,
+      qty INTEGER,
+      isDeleted INTEGER,
+    )`,
+    logErr("items")
+  );
+
+  db.run(
+    `CREATE TABLE IF NOT EXISTS sales (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      item_id INTEGER,
+      price INTEGER,
+      sale_price INTEGER,
+      qty INTEGER,
+      sale_id TEXT,
+      created_at DATETIME DEFAULT (datetime('now','localtime')),
+      FOREIGN KEY (item_id) REFERENCES items(id)
+    )`,
+    logErr("sales")
+  );
+
+
+
+  db.run(
+    `CREATE TABLE IF NOT EXISTS cat (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT,
+      cid INTEGER,
+      created_at DATETIME DEFAULT (datetime('now','localtime')),
+      FOREIGN KEY (cid) REFERENCES company(id)
+    )`,
+    logErr("cat")
+  )
+});
+
+ resolve();
+  });
+  
+}
+function logErr(name) {
+  return (err) => {
+    if (err) console.error(`${name} table error:`, err.message);
+    else console.log(` ${name} table ready`);
+  };
+}
+export function getItems({cat,com}) {
+  return new Promise((resolve, reject) => {
+    db.all("SELECT * FROM items WHERE category=? AND company=? AND isDeleted = 0",[cat,com], (err, rows) => {
+      if (err) reject(err);
+      else resolve(rows);
+    });
+  });
+}
+export function getCompanies() {
+  return new Promise((resolve, reject) => {
+    db.all("SELECT * FROM company", (err, rows) => {
+      if (err) reject(err);
+      else resolve(rows);
+    });
+  });
+}
+export function getCats({id}) {
+  return new Promise((resolve, reject) => {
+    db.all("SELECT * FROM cat WHERE cid=?",[id], (err, rows) => {
+      if (err) reject(err);
+      else resolve(rows);
+    });
+  });
+}
+export function addComp(val){
+  return new Promise((resolve,reject)=>{
+    db.run("INSERT INTO company (name) VALUES (?)",[val],(err)=>{
+      if(err) reject(err);
+      else resolve("added");
+    });
+  });
+}
+export function addCat(obj){
+  return new Promise((resolve,reject)=>{
+    db.all("INSERT INTO cat (name,cid) VALUES (?,?)",[obj.cat,obj.id],(err)=>{
+      if(err) reject(err);
+      else {resolve("added");}
+    });
+  });
+}
+export function deleteCat(obj){
+  return new Promise((resolve,reject)=>{
+    db.run("DELETE FROM cat WHERE name=? AND cid=?",[obj.catName,obj.comId],(err)=>{
+      if(err) reject(err);
+      else{
+        db.run("UPDATE items SET isDeleted=1 WHERE category=? AND company = ?",[obj.catName,obj.comName],(err)=>{
+          if(err) reject(err);
+          else resolve("deleted");
+        })
+      }
+    })
+  })
+}
+export function delCom(obj){
+  return new Promise((resolve,reject)=>{
+    db.run("DELETE FROM cat WHERE cid=?",[obj.id],(err)=>{
+      if(err) reject(err);
+      else{
+        db.run("DELETE FROM company WHERE id=?",[obj.id],(err)=>{
+          if(err) reject(err);
+          else{
+            db.run("UPDATE items SET isDeleted=1 WHERE company = ?",[obj.name],(err)=>{
+              if(err) reject(err);
+              else resolve("deleted");
+          });
+          }
+        });
+      }
+    });
+  });
+}
+export function getShopItems({cat,com}) {
+  return new Promise((resolve, reject) => {
+    db.all("SELECT * FROM items WHERE category=? AND company=? AND isDeleted = 0  AND qty>0",[cat,com], (err, rows) => {
+      if (err) reject(err);
+      else resolve(rows);
+    });
+  });
+}
+export function updateItem(item){
+  return new Promise((resolve,reject)=>{
+    db.run("UPDATE items SET price=?,qty=?,sale_price=? WHERE id=?",[item.price,item.qty,item.sale_price,item.id],(err)=>{
+      if(err) reject(err);
+      else resolve("updated");
+    });
+  });
+}
+
+export function deleteItem(id){
+  return new Promise((resolve,reject)=>{
+    db.run("UPDATE items SET isDeleted = 1 WHERE id=?",[id],(err)=>{
+      if(err) reject(err);
+      else resolve("Item deleted");
+    });
+  });
+}
+
+
+export function addbill(items){
+     return new Promise((resolve, reject) => {
+        const sale_id= Date.now();
+        const queries = items.map(item => {
+           return new Promise((res,rej)=>{
+            db.run("INSERT INTO sales (item_id,price,sale_price,qty,sale_id) VALUES (?,?,?,?,?)", [item.id,item.price,item.sale_price,item.sqty,sale_id], function (err) {
+       
+            if (err) rej(err);
+            db.run("UPDATE items SET qty=qty-? WHERE id=?", [item.sqty,item.id], function (err) {
+       
+            if (err) rej(err);
+              else res();
+            });
+            });
+           });
+            
+    });
+    Promise.all(queries).then(()=>{
+      resolve("All items added");
+    }).catch(err=>reject(err));
+   
+  });
+}
+
+export function cleanDB(){
+  return new Promise((resolve,reject)=>{
+    db.run("DELETE FROM sales WHERE strftime('%Y',created_at)!=strftime('%Y', 'now')",(err)=>{
+      if(err) reject(err);
+      else resolve("old items deleted");
+    })
+  })
+}
+
+export function getPages(date){
+  return new Promise((resolve,reject)=>{
+    const sql = "SELECT COUNT(DISTINCT sale_id) AS pages FROM sales WHERE strftime('%Y-%m',created_at)=?  ORDER BY created_at DESC";
+    db.get(sql,[date],function(err,data){
+      if(err) reject(err);
+      else resolve(data);
+    });
+  });
+}
+export function getSale(date,offset){
+  return new Promise((resolve,reject)=>{
+    const sql = "SELECT items.title,sales.qty,sales.price,sales.sale_price,sales.sale_id,created_at FROM sales JOIN ( SELECT DISTINCT sale_id FROM sales WHERE strftime('%Y-%m',created_at)=?  ORDER BY created_at DESC LIMIT 10 OFFSET ?) g ON sales.sale_id = g.sale_id INNER JOIN items ON items.id = sales.item_id WHERE strftime('%Y-%m',created_at)=?  ORDER BY created_at DESC";
+    db.all(sql,[date,offset,date],function(err,rows){
+      if(err) reject(err);
+      else resolve(rows);
+    });
+  });
+}
+
+export function getTotal(date){
+  return new Promise((resolve,reject)=>{
+    const sql = "SELECT SUM(sale_price*qty) AS income, SUM(price*qty) AS cost FROM sales WHERE strftime('%Y-%m',created_at) = ?";
+    db.get(sql,[date],(err,rows)=>{
+      if(err) reject(err);
+      else resolve(rows);
+    });
+  });
+}
+
+export function getTotalDay(date){
+  return new Promise((resolve,reject)=>{
+    const sql = "SELECT SUM(sale_price*qty) AS income, SUM(price*qty) AS cost FROM sales WHERE date(created_at) = ?";
+    db.get(sql,[date],(err,rows)=>{
+      if(err) reject(err);
+    
+      else resolve(rows);
+    });
+  });
+}
+export function insertItem(item){
+  return new Promise((resolve,reject)=>{
+    const sql = `
+      INSERT INTO items 
+      (title, price, category, img, qty, company, sale_price, isDeleted) 
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `;
+
+    const values = [
+      item.title,
+      item.price,
+      item.cat,    
+      item.img,
+      item.qty,
+      item.com,
+      item.sale_price,
+      0
+    ];
+
+    db.run(sql, values, function (err) {
+      if (err) return reject(err);
+      resolve(this.lastID); // returns inserted row ID
+    });
+  });
+}

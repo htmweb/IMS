@@ -1,0 +1,200 @@
+import React, { useEffect, useRef, useState } from 'react'
+import MonthSelect from '../monthSelect';
+import AlertBox from '../alertbox';
+
+function Update() {
+  const [activeTab, setActiveTab] = useState(0); 
+  const comp = ['akra','laxapana','other'];
+  const akraCat = ['LED Bulbs', 'Solar Lights', 'Flood Lights', 'Panel Lights', 'Down Lights','Lawn Lights','Street Lights','Tube Lights','Batteries'];
+  const laxapanaCat = ['LED Bulbs'];
+  const otherCat = ['All'];
+
+  const [category, setCategory] = useState(akraCat);
+  const [selectedChip, setSelectedChip] = useState(0);
+
+  const [popup,setPopup] = useState(false);
+  const [popupDel,setPopupDel] = useState(false);
+  const [popupData,setPopupData] = useState({});
+  const [items,setItems] = useState([]);
+  const [modal,setModal] = useState(false);
+  const [msg,setMsg] = useState("");
+  const [coms,setComs] = useState([]);
+
+  const qtyRef = useRef(0);
+  const priceRef = useRef(0);
+  const sale_priceRef = useRef(0);
+  
+
+
+  useEffect(() => {  
+    start();
+    setPopupData([]);
+    
+  }, [selectedChip,activeTab]);
+  async function start() {
+    let obj = await loadComsCats();
+    let rows = await window.db.getItems(obj);
+    setItems(rows);
+
+    console.log(category[selectedChip].name);
+ } 
+  async function loadComsCats() {
+    let coms = await window.db.getCompanies();
+    let id = coms[activeTab].id;
+    let cats = await window.db.getCats({id});
+    setCategory(cats);
+    setComs(coms);
+    return ({cat:cats[selectedChip].name,com:coms[activeTab].name});
+  }
+  async function getItems() {
+    let rows = await window.db.getItems({cat:category[selectedChip].name,com:coms[activeTab].name});
+    setItems(rows);
+  }
+
+   function handleTabChange(i) {
+    setActiveTab(i);
+    setSelectedChip(0);
+  }
+
+  function handleUpdate(item){
+    setPopupData(item);
+    if(popupData){
+      setPopup(true);
+    } 
+  }
+
+  function handleDelete(item){
+    setPopupData(item);
+    setPopupDel(true);
+  }
+
+  async function itemDelete() {
+    let res = await window.db.deleteItem(popupData.id);
+    setMsg(res);
+    setModal(true);
+    setPopupDel(false);
+    await getItems();
+  }
+
+  async function itemUpdate(item) {
+    const itemObj =  {id:item.id,price:priceRef.current.value,sale_price:sale_priceRef.current.value,qty:qtyRef.current.value};
+    console.log(itemObj);
+    let res = await db.updateItem(itemObj);
+    if(res=="updated"){
+      setPopup(false);
+    }
+    setPopupData([]);
+    setMsg("Item Updated");
+    setModal(true);
+    await getItems();
+  }
+  return (
+    <> 
+    <div className="popup-fix" style={
+      popup ? {display:"block"} : {display:"none"}
+    }>
+      <div className="popup">
+       <h2>Update Item</h2>
+       <h4>Name: {popupData.title}</h4>
+        <label htmlFor="qty">Available QTY: </label>
+       <input key={popupData.id} type="number" id='qty' ref={qtyRef} defaultValue={popupData.qty}/>
+        <label htmlFor="price">Price: </label>
+       <input key={popupData.id+"price"} type="number" id='price' ref={priceRef} defaultValue={popupData.price}/>
+        <label htmlFor="sale_price">Sale price: </label>
+       <input key={popupData.id+"sprice"} type="number" id='sale_price' ref={sale_priceRef} defaultValue={popupData.sale_price}/>
+       <button className='popup-up' onClick={
+        async()=>{
+          await itemUpdate(popupData);
+        }
+       }>Update</button>
+       <button className='popup-close' onClick={()=>{
+        setPopup(false);
+        setPopupData([]);
+       }}>Cancel</button>
+    </div>
+    </div>
+
+     <div className="popup-fix" style={
+      popupDel ? {display:"block"} : {display:"none"}
+    }>
+      <div className="popup">
+       <h2>Delete Item</h2>
+       <h4>Name: {popupData.title}</h4>
+       <h3>Are you sure to delete this item?</h3>
+       <button className='popup-up' onClick={async()=>{
+        await itemDelete();
+       }}>Delete</button>
+       <button className='popup-close' onClick={()=>{
+        setPopupDel(false);
+       }}>Close</button>
+    </div>
+    </div>
+
+      <div className='home'>
+       <h2>Inventory Management</h2>
+       <div className="container">
+        <div className='tabButton'>
+          {
+            coms.map((item,index)=>{
+              return  <button style={activeTab == index ? {
+             backgroundColor: '#0d47a1',color: '#ffffffff'} : {backgroundColor: '#e2eeff',color: '#000000'}}
+             onClick={()=>handleTabChange(index)}>{item.name}</button>
+            })
+          }
+       
+        
+      </div>
+
+      <div className="chips">
+        {category.map((item, index) => (
+          <button style={
+            selectedChip == index ? {border: "2px solid #0d47a1"} : {border:"none"}
+          } onClick={()=>setSelectedChip(index)}>{item.name}</button>
+        ))}
+      </div>
+        
+        <table className='edit-table'>
+          <thead>
+            <tr>
+          <th>Item Name</th>
+          <th>Available QTY</th>
+          <th>Price</th>
+          <th>Sale Price</th>
+          <th>Actions</th>
+          </tr>
+          </thead>
+          <tbody>
+          {
+            items.map((item)=>{
+              return <tr key={item.id}>
+            <td>{item.title}</td>
+            <td className='available'>{item.qty}</td>
+            <td>Rs. {item.price}</td>
+            <td>Rs. {item.sale_price}</td>
+            <td>
+              <button className='up-btn' onClick={()=>{
+                handleUpdate(item);
+              }}>Update</button>
+              <button className='del-btn' onClick={()=>{
+                handleDelete(item);
+              }}>Delete</button>
+            </td>
+          </tr>
+            })
+          }
+          
+            
+          
+          </tbody>
+        </table>
+       </div>
+     </div>
+
+     {
+     modal && <AlertBox setModal={()=>{setModal(null)}} msg={msg}/> 
+     }
+     </>
+  )
+}
+
+export default Update

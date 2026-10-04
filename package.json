@@ -1,0 +1,56 @@
+{
+  "name": "IMS",
+  "productName": "IMS",
+  "version": "1.0.0",
+  "description": "Inventory Management System",
+  "main": ".vite/build/main.js",
+  "build": {
+    "asarUnpack": [
+      "node_modules/sqlite3",
+      "node_modules/escpos/**",
+      "node_modules/escpos-usb/**"
+    ],
+    "icon": "assets/logo"
+  },
+  "scripts": {
+    "start": "electron-forge start",
+    "package": "electron-forge package",
+    "make": "electron-forge make",
+    "publish": "electron-forge publish",
+    "lint": "echo \"No linting configured\"",
+    "build": "vite build",
+    "rebuild": "electron-rebuild -f -w sqlite3",
+    "postinstall": "install-app-deps"
+  },
+  "keywords": [],
+  "author": {
+    "name": "cookiecode"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@electron-forge/cli": "^7.8.3",
+    "@electron-forge/maker-deb": "^7.8.3",
+    "@electron-forge/maker-rpm": "^7.8.3",
+    "@electron-forge/maker-squirrel": "^7.8.3",
+    "@electron-forge/maker-zip": "^7.8.3",
+    "@electron-forge/plugin-auto-unpack-natives": "^7.9.0",
+    "@electron-forge/plugin-fuses": "^7.8.3",
+    "@electron-forge/plugin-vite": "^7.9.0",
+    "@electron/fuses": "^1.8.0",
+    "baseline-browser-mapping": "^2.11.27",
+    "electron": "^38.1.0",
+    "electron-builder": "^26.0.12",
+    "electron-rebuild": "^3.2.9",
+    "vite": "^5.4.19"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^5.0.2",
+    "electron-squirrel-startup": "^1.0.1",
+    "escpos": "^3.0.0-alpha.6",
+    "escpos-usb": "^3.0.0-alpha.4",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "sqlite3": "^5.1.7",
+    "usb": "^1.9.2"
+  }
+}

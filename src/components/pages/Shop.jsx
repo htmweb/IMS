@@ -1,0 +1,250 @@
+import Cart from '../Cart'
+import { useEffect, useRef, useState } from 'react'
+import Loader from '../loading'
+import AlertBox from '../alertbox'
+
+
+
+function Shop() {
+  const [activeTab, setActiveTab] = useState(0);
+  const [total,setTotal] = useState(0);
+
+  const [category, setCategory] = useState([]);
+  const [selectedChip, setSelectedChip] = useState(0);
+  const [items,setItems] = useState([]);
+  const [modal,setModal] = useState(false);
+  const [msg,setMsg] = useState("");
+  const [products,setProducts] = useState([]);
+  const [loading,setLoading] = useState(false);
+  const [coms,setComs] = useState([]);
+  const selectedItem = useRef(0);
+  const [selectedItemState,setSelectedItem] = useState(0);
+  const [search, setSearch] = useState("");
+  
+
+  const [printing,setPrinting] = useState(false); //for printing machine
+
+  useEffect(() => {
+    setSearch("");
+    setLoading(true);
+    start();
+    setLoading(false);
+  }, [selectedChip,activeTab]);
+
+  useEffect(() => {
+    const listner = (e) => {checkoutHandlerRef.current(e)};
+    window.addEventListener('keydown', listner);
+    return () => {
+      window.removeEventListener('keydown', listner);
+    };
+  },[]);
+
+  useEffect(() => {
+    const listner = (e) => {selectItemHandlerRef.current(e)};
+    window.addEventListener('keydown', listner);
+    return () => {
+      window.removeEventListener('keydown', listner);
+    };
+  },[products,setSelectedItem]);
+
+
+  const filteredProducts = products.filter(p =>
+  (p.title ?? "").toLowerCase().includes(search.trim().toLowerCase())
+  );
+
+
+ const handleCheckout = async (e) => {
+    if (e.target.tagName === 'INPUT' && e.key === 'Enter') {
+      e.target.blur();
+      return;
+    }
+    if(e.key === 'Enter'){
+      e.preventDefault();
+      await checkout();
+    }
+    else if(e.key === 'Delete'){
+      e.preventDefault();
+      setSearch("");
+      reset();
+    }
+    else if(e.target.tagName == 'INPUT'){
+      return;
+    }
+    else if(e.key === 'Backspace'){
+      e.preventDefault();
+      setSearch("");
+      const last = items[items.length - 1];
+      if(!last) return;
+      setTotal(t => t - last.sale_price * (last.sqty ?? 1)); 
+      last.sqty = 1;                                       
+      setItems(items.slice(0, -1));
+    
+    }
+
+ };
+
+ const handleSelect = async (e) => {
+    if (e.target.tagName === 'INPUT' || filteredProducts.length === 0) {
+      if(e.key === 'ArrowRight' || e.key === 'ArrowLeft'){
+        e.target.blur();
+      }
+    }
+    if(e.key === 'ArrowRight'){
+      e.preventDefault();
+      selectedItem.current = (selectedItem.current + 1) % filteredProducts.length;
+      setSelectedItem(selectedItem.current);
+      console.log(selectedItem.current);
+    }
+    if(e.key === 'ArrowLeft'){
+      e.preventDefault();
+      selectedItem.current = (selectedItem.current - 1 + filteredProducts.length) % filteredProducts.length;
+      setSelectedItem(selectedItem.current);
+      console.log(selectedItem.current);
+    }
+    if(e.key === ' '){
+      e.preventDefault();
+      addItem(filteredProducts[selectedItem.current]);
+    }
+ }
+ const selectItemHandlerRef = useRef(handleSelect);
+ selectItemHandlerRef.current = handleSelect;
+
+ const checkoutHandlerRef = useRef(handleCheckout);
+ checkoutHandlerRef.current = handleCheckout;
+
+
+ async function start() {
+    let obj = await loadComsCats();
+    await loadItems(obj);
+ } 
+  async function loadComsCats() {
+    let coms = await window.db.getCompanies();
+    let id = coms[activeTab].id;
+    let cats = await window.db.getCats({id});
+    console.log(cats)
+    setCategory(cats);
+    setComs(coms);
+    return ({cat:cats.length==0?null : cats[selectedChip].name,com:coms[activeTab].name});
+  }
+ 
+
+  async function loadItems(obj) {
+    let items = await window.db.getShopItems(obj);
+    setProducts(items);
+    
+  }
+  function handleTabChange(i) {
+    setActiveTab(i);
+    
+    setSelectedChip(0);
+  }
+
+  async function checkout(){
+    if(items.length!=0){
+      setPrinting(true);
+      try{
+        await window.api.printBill({items,total});
+      }catch(e){
+        setPrinting(false);
+        setMsg(msg);
+        setModal(true);
+        console.log(items);
+        
+      }
+  
+      let res = await window.db.addBill(items);
+      reset();
+      loadItems({cat:category[selectedChip].name,com:coms[activeTab].name});
+    
+      console.log(res);
+      setMsg("Bill Added");
+      setModal(true);
+   
+    setPrinting(false);
+    
+    }
+    reset();
+  }
+
+  function reset(){
+    setItems([]);
+    setTotal(0);
+  }
+
+  function addItem(item){
+    if(!(items.find(i=>i.id==item.id))){
+      setItems(p=>[...p,item]);
+    }
+  }
+
+  return ( loading ? <Loader/> :
+    <div className='shop'>
+      <h2>Shop</h2>
+      <div className='tabButton'>
+        {coms.map((i)=>{
+          return <button style={ activeTab == coms.indexOf(i) ? {
+          backgroundColor: '#0d47a1',color: '#ffffffff'} : {backgroundColor: '#e2eeff',color: '#000000'}}
+          onClick={()=>handleTabChange(coms.indexOf(i))}>{i.name}</button>
+        })}
+        
+       
+      </div>
+
+      <div className="chips">
+        {category.map((item, index) => (
+          <button style={
+            selectedChip == index ? {border: "2px solid #0d47a1"} : {border:"none"}
+          } onClick={()=>setSelectedChip(index)}>{item.name}</button>
+        ))}
+      </div>
+
+    <input
+        className="search-bar"
+        type="text"
+        placeholder="Search items..."
+        value={search}
+        onChange={(e) => {  
+          setSearch(e.target.value);
+          selectedItem.current = 0;
+          setSelectedItem(0);
+      }}
+/>
+
+      <div className="container">
+        <div className="items-con">
+        {!(filteredProducts.length===0)? filteredProducts.map((item,index)=>{
+          const imgSrc = item.img;
+
+          return selectedItemState == index ? 
+             <div className="shop-item selected" key={index} >
+          <img className='prod-img' src={imgSrc} alt="item" />
+          <p className='title'>{item.title}</p>
+          <p className='des'>{item.description}</p>
+          <p className='price'>Rs.{item.sale_price}</p>
+          <button onClick={()=>addItem(item)}>+</button>  
+           </div>
+           : <div className="shop-item" key={index} >
+          <img className='prod-img' src={imgSrc} alt="item" />
+          <p className='title'>{item.title}</p>
+          <p className='des'>{item.description}</p>
+          <p className='price'>Rs.{item.sale_price}</p>
+          <button onClick={()=>addItem(item)}>+</button>  
+        </div>;
+
+        
+        }) :  
+          <div className="no-item">No Items</div>
+        }
+  
+        </div>
+      </div>
+      
+      <Cart total={total} setTotal={setTotal} items={items} checkout={checkout} reset={reset}/>
+      {
+     modal && <AlertBox setModal={()=>{setModal(null)}} msg={msg}/> 
+     }
+    </div>
+  )
+}
+
+export default Shop
