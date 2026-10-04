@@ -90,13 +90,17 @@
 .selected{
     border: 2px solid #0d47a1;
 }
-.search-bar {
+.search-bar{
+  display: block;
   width: 100%;
-  max-width: 400px;
-  padding: 8px 12px;
-  margin: 10px 0;
+  padding: 10px 12px;
+  margin: 0 0 10px 0;
+  font-size: 16px;
   border: 2px solid #e2eeff;
   border-radius: 8px;
   outline: none;
+  background-color: #ffffff;
 }
-.search-bar:focus { border-color: #0d47a1; }
+.search-bar:focus{
+  border-color: #0d47a1;
+}

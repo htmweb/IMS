@@ -70,7 +70,7 @@ function Shop() {
     else if(e.target.tagName == 'INPUT'){
       return;
     }
-    else if(e.key === 'Backspace'){
+    else if(e.key === 'Escape'){
       e.preventDefault();
       setSearch("");
       const last = items[items.length - 1];
@@ -101,7 +101,7 @@ function Shop() {
       setSelectedItem(selectedItem.current);
       console.log(selectedItem.current);
     }
-    if(e.key === ' '){
+    if(e.key === ' ' && e.target.tagName !== 'INPUT'){
       e.preventDefault();
       addItem(filteredProducts[selectedItem.current]);
     }
@@ -201,7 +201,7 @@ function Shop() {
     <input
         className="search-bar"
         type="text"
-        placeholder="Search items..."
+        placeholder="Search items"
         value={search}
         onChange={(e) => {  
           setSearch(e.target.value);
