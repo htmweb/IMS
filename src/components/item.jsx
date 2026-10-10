@@ -1,23 +1,15 @@
-import React, { useEffect, useState } from 'react'
+import React from 'react'
 
-function Item({max,title,price,settotal,qcount}) {
-  const [count,setCount] = useState(1);
-  useEffect(()=>{
-    settotal(price);
-    qcount(count);
-  },[]);
+// quantity now comes from the bill (items[].sqty) so the keyboard and the buttons stay in sync
+function Item({max,title,price,count,onIncrease,onDecrease}) {
   const increase = ()=>{
-    if(count<max){
-        setCount((c)=>(c+1));
-        settotal(price);
-        qcount(count+1);
+    if(max == null || count<max){
+        onIncrease();
     }
   }
   const decrease = ()=>{
     if(count>1){
-        setCount((c)=>c-1);
-        settotal(-price);
-        qcount(count-1);
+        onDecrease();
     }
   }
   return (

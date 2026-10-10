@@ -1,23 +1,18 @@
-import { useEffect, useState } from "react";
 import Item from "./item";
 
-export default function Cart({items,checkout,reset,total,setTotal}){
-   
-    const getTotal = (price)=>{
-        setTotal(p=>p+price);
-    }
+export default function Cart({items,checkout,reset,total,onAdd,onRemove,printing}){
 
     return (
         <div className="cart" >
-             
-           <div className="no-data" style={total==0?{display:"flex"}:{display:"none"}}>
+
+           <div className="no-data" style={items.length==0?{display:"flex"}:{display:"none"}}>
                 <p>No items in the bill</p>
             </div>
 
             <div className="item-con">
-                
+
              {items.map((item)=>{
-              return (<Item qcount={(c)=>item.sqty=c} max={item.qty} title={item.title} price={item.sale_price} settotal={getTotal}/>);
+              return (<Item key={item.id} count={item.sqty} max={item.qty} title={item.title} price={item.sale_price} onIncrease={()=>onAdd(item)} onDecrease={()=>onRemove(item)}/>);
             })}
             </div>
 
@@ -25,14 +20,11 @@ export default function Cart({items,checkout,reset,total,setTotal}){
                 <div className="total-con">
                 <h3>Total: <span className="total"> Rs.{total}</span></h3>
             </div>
-            
-            <button className="checkout" onClick={()=>checkout(total)}>Checkout</button>
-            <button className="reset" onClick={()=>{
-                reset();
-                setTotal(0);
-            }}>Reset</button>
+
+            <button className="checkout" disabled={printing} onClick={()=>checkout(total)}>{printing ? "Printing..." : "Checkout"}</button>
+            <button className="reset" onClick={reset}>Reset</button>
             </div>
-            
+
         </div>
     );
 }

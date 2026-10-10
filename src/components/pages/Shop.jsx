@@ -7,11 +7,12 @@ import AlertBox from '../alertbox'
 
 function Shop() {
   const [activeTab, setActiveTab] = useState(0);
-  const [total,setTotal] = useState(0);
 
   const [category, setCategory] = useState([]);
   const [selectedChip, setSelectedChip] = useState(0);
   const [items,setItems] = useState([]);
+  // total is derived from the items so it can never go out of sync with quantities
+  const total = items.reduce((sum,i)=> sum + i.sale_price * (i.sqty ?? 1), 0);
   const [modal,setModal] = useState(false);
   const [msg,setMsg] = useState("");
   const [products,setProducts] = useState([]);
@@ -24,6 +25,7 @@ function Shop() {
   
 
   const [printing,setPrinting] = useState(false); //for printing machine
+  const checkingOut = useRef(false); // blocks a second checkout (button or Enter key) while one is running
 
   useEffect(() => {
     setSearch("");
@@ -83,12 +85,7 @@ function Shop() {
     else if(e.key === 'Escape'){
       e.preventDefault();
       setSearch("");
-      const last = items[items.length - 1];
-      if(!last) return;
-      setTotal(t => t - last.sale_price * (last.sqty ?? 1)); 
-      last.sqty = 1;                                       
-      setItems(items.slice(0, -1));
-    
+      setItems(prev => prev.slice(0, -1));
     }
 
  };
@@ -157,6 +154,10 @@ function Shop() {
       e.preventDefault();
       addItem(filteredProducts[selectedItem.current]);
     }
+    if(e.key === 'Backspace' && e.target.tagName !== 'INPUT'){
+      e.preventDefault();
+      removeOne(filteredProducts[selectedItem.current]);
+    }
  }
  const selectItemHandlerRef = useRef(handleSelect);
  selectItemHandlerRef.current = handleSelect;
@@ -192,8 +193,12 @@ function Shop() {
   }
 
   async function checkout(){
-  if(items.length!=0){
-    setPrinting(true);
+  if(checkingOut.current) return;   // a checkout is already in progress
+  if(items.length==0) return;
+
+  checkingOut.current = true;
+  setPrinting(true);
+  try{
     let printed = true;
 
     try{
@@ -215,20 +220,40 @@ function Shop() {
     console.log(res);
     setMsg(printed ? "Bill Added" : "Bill saved, but printing failed. Check the printer settings.");
     setModal(true);
-    setPrinting(false);
+  }catch(e){
+    console.log(e);
+    setMsg("Checkout failed. Please try again.");
+    setModal(true);
+  }finally{
+    checkingOut.current = false;
+    setPrinting(false);   // always re-enable the checkout button
   }
-  reset();
 }
 
   function reset(){
     setItems([]);
-    setTotal(0);
   }
 
+  // add the item, or +1 quantity if it is already in the bill (capped by stock)
   function addItem(item){
-    if(!(items.find(i=>i.id==item.id))){
-      setItems(p=>[...p,item]);
-    }
+    if(!item) return;
+    setItems(prev=>{
+      const found = prev.find(i=>i.id==item.id);
+      if(!found) return [...prev,{...item, sqty:1}];
+      if(found.qty != null && found.sqty >= found.qty) return prev; // no more stock
+      return prev.map(i=> i.id==item.id ? {...i, sqty:i.sqty+1} : i);
+    });
+  }
+
+  // remove one quantity; when it reaches 0 the item is removed from the bill
+  function removeOne(item){
+    if(!item) return;
+    setItems(prev=>{
+      const found = prev.find(i=>i.id==item.id);
+      if(!found) return prev;
+      if(found.sqty <= 1) return prev.filter(i=>i.id!=item.id);
+      return prev.map(i=> i.id==item.id ? {...i, sqty:i.sqty-1} : i);
+    });
   }
 
   return ( loading ? <Loader/> :
@@ -293,7 +318,7 @@ function Shop() {
         </div>
       </div>
       
-      <Cart total={total} setTotal={setTotal} items={items} checkout={checkout} reset={reset}/>
+      <Cart total={total} printing={printing} items={items} checkout={checkout} reset={reset} onAdd={addItem} onRemove={removeOne}/>
       {
      modal && <AlertBox setModal={()=>{setModal(null)}} msg={msg}/> 
      }
