@@ -5,11 +5,12 @@ import AlertBox from '../alertbox'
 
 
 
-function Shop() {
-  const [activeTab, setActiveTab] = useState(0);
+// lower-case and drop everything except letters/numbers (spaces, dashes, dots...) so
+// "Coca-Cola", "coca cola" and "COCACOLA" all become "cocacola"
+const normalize = (text) =>
+  String(text ?? "").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
 
-  const [category, setCategory] = useState([]);
-  const [selectedChip, setSelectedChip] = useState(0);
+function Shop() {
   const [items,setItems] = useState([]);
   // total is derived from the items so it can never go out of sync with quantities
   const total = items.reduce((sum,i)=> sum + i.sale_price * (i.sqty ?? 1), 0);
@@ -17,7 +18,6 @@ function Shop() {
   const [msg,setMsg] = useState("");
   const [products,setProducts] = useState([]);
   const [loading,setLoading] = useState(false);
-  const [coms,setComs] = useState([]);
   const selectedItem = useRef(0);
   const itemsConRef = useRef(null); // used to measure columns for up/down arrow navigation
   const [selectedItemState,setSelectedItem] = useState(0);
@@ -27,15 +27,19 @@ function Shop() {
   const [printing,setPrinting] = useState(false); //for printing machine
   const checkingOut = useRef(false); // blocks a second checkout (button or Enter key) while one is running
 
+  // load every item from all companies and all categories once
   useEffect(() => {
-    setSearch("");
-    // reset selection when the list changes (tab / category)
-    selectedItem.current = 0;
-    setSelectedItem(0);
-    setLoading(true);
-    start();
-    setLoading(false);
-  }, [selectedChip,activeTab]);
+    (async () => {
+      setLoading(true);
+      try{
+        await loadAll();
+      }catch(e){
+        console.log(e);
+      }finally{
+        setLoading(false);
+      }
+    })();
+  }, []);
 
   useEffect(() => {
     const listner = (e) => {checkoutHandlerRef.current(e)};
@@ -60,9 +64,13 @@ function Shop() {
   }, [selectedItemState]);
 
 
-  const filteredProducts = products.filter(p =>
-  (p.title ?? "").toLowerCase().includes(search.trim().toLowerCase())
-  );
+  // every word typed must be found somewhere in the item name + company + category.
+  // case, spaces/symbols and the order of the words are ignored.
+  const terms = search.split(/\s+/).map(normalize).filter(Boolean);
+  const filteredProducts = products.filter(p => {
+    const haystack = normalize(`${p.title ?? ""} ${p.companyName ?? ""} ${p.categoryName ?? ""}`);
+    return terms.every(t => haystack.includes(t));
+  });
 
 
  const handleCheckout = async (e) => {
@@ -166,30 +174,29 @@ function Shop() {
  checkoutHandlerRef.current = handleCheckout;
 
 
- async function start() {
-    let obj = await loadComsCats();
-    await loadItems(obj);
- } 
-  async function loadComsCats() {
-    let coms = await window.db.getCompanies();
-    let id = coms[activeTab].id;
-    let cats = await window.db.getCats({id});
-    console.log(cats)
-    setCategory(cats);
-    setComs(coms);
-    return ({cat:cats.length==0?null : cats[selectedChip].name,com:coms[activeTab].name});
-  }
- 
+  // fetch the items of every category of every company and tag each item with its company + category
+  async function loadAll() {
+    const coms = await window.db.getCompanies();
+    const lists = await Promise.all(coms.map(async (com) => {
+      const cats = await window.db.getCats({id: com.id});
 
-  async function loadItems(obj) {
-    let items = await window.db.getShopItems(obj);
-    setProducts(items);
-    
-  }
-  function handleTabChange(i) {
-    setActiveTab(i);
-    
-    setSelectedChip(0);
+      if (cats.length === 0) {
+        const its = await window.db.getShopItems({cat: null, com: com.name});
+        return its.map(it => ({...it, companyName: com.name, categoryName: ""}));
+      }
+
+      const perCat = await Promise.all(cats.map(async (cat) => {
+        const its = await window.db.getShopItems({cat: cat.name, com: com.name});
+        return its.map(it => ({...it, companyName: com.name, categoryName: cat.name}));
+      }));
+      return perCat.flat();
+    }));
+
+    const all = lists.flat();
+    setProducts(all);
+    // keep the selection inside the new list
+    selectedItem.current = Math.min(selectedItem.current, Math.max(all.length - 1, 0));
+    setSelectedItem(selectedItem.current);
   }
 
   async function checkout(){
@@ -215,7 +222,7 @@ function Shop() {
     // the sale is saved even if printing failed, so a printer problem never loses a sale
     let res = await window.db.addBill(items);
     reset();
-    loadItems({cat:category[selectedChip].name,com:coms[activeTab].name});
+    await loadAll();   // refresh stock for all companies
 
     console.log(res);
     setMsg(printed ? "Bill Added" : "Bill saved, but printing failed. Check the printer settings.");
@@ -259,28 +266,10 @@ function Shop() {
   return ( loading ? <Loader/> :
     <div className='shop'>
       <h2>Shop</h2>
-      <div className='tabButton'>
-        {coms.map((i)=>{
-          return <button key={i.id ?? i.name} style={ activeTab == coms.indexOf(i) ? {
-          backgroundColor: '#0d47a1',color: '#ffffffff'} : {backgroundColor: '#e2eeff',color: '#000000'}}
-          onClick={()=>handleTabChange(coms.indexOf(i))}>{i.name}</button>
-        })}
-        
-       
-      </div>
-
-      <div className="chips">
-        {category.map((item, index) => (
-          <button key={item.id ?? item.name} style={
-            selectedChip == index ? {border: "2px solid #0d47a1"} : {border:"none"}
-          } onClick={()=>setSelectedChip(index)}>{item.name}</button>
-        ))}
-      </div>
-
     <input
         className="search-bar"
         type="text"
-        placeholder="Search items"
+        placeholder="Search by item, company or category"
         value={search}
         onChange={(e) => {  
           setSearch(e.target.value);

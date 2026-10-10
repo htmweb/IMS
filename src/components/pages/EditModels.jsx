@@ -38,9 +38,13 @@ function EditModels() {
     let val = compRef.current.value;
     if(val!=""){
       let res = await window.db.addComp(val);
-      setMsg("Company added");
-      setModal(true);
-    
+      if(res){
+        compRef.current.value = "";
+        setMsg("Company added");
+        setModal(true);
+      }
+      
+      
     }
     
   }
