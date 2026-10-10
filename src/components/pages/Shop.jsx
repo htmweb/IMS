@@ -18,6 +18,7 @@ function Shop() {
   const [loading,setLoading] = useState(false);
   const [coms,setComs] = useState([]);
   const selectedItem = useRef(0);
+  const itemsConRef = useRef(null); // used to measure columns for up/down arrow navigation
   const [selectedItemState,setSelectedItem] = useState(0);
   const [search, setSearch] = useState("");
   
@@ -26,6 +27,9 @@ function Shop() {
 
   useEffect(() => {
     setSearch("");
+    // reset selection when the list changes (tab / category)
+    selectedItem.current = 0;
+    setSelectedItem(0);
     setLoading(true);
     start();
     setLoading(false);
@@ -45,7 +49,13 @@ function Shop() {
     return () => {
       window.removeEventListener('keydown', listner);
     };
-  },[products,setSelectedItem]);
+  },[]);
+
+  // keep the selected item visible while navigating with the arrow keys
+  useEffect(() => {
+    const el = itemsConRef.current?.children[selectedItemState];
+    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [selectedItemState]);
 
 
   const filteredProducts = products.filter(p =>
@@ -83,23 +93,65 @@ function Shop() {
 
  };
 
+ // counts how many items sit on the first row, so it works at any screen size
+ function getColumns() {
+  const con = itemsConRef.current;
+  if (!con || con.children.length === 0) return 1;
+
+  const children = Array.from(con.children);
+  const firstTop = children[0].offsetTop;
+
+  let cols = 0;
+  for (const child of children) {
+    if (child.offsetTop === firstTop) cols++;
+    else break; // first item of the 2nd row reached
+  }
+  return cols || 1;
+ }
+
  const handleSelect = async (e) => {
-    if (e.target.tagName === 'INPUT' || filteredProducts.length === 0) {
-      if(e.key === 'ArrowRight' || e.key === 'ArrowLeft'){
+    const len = filteredProducts.length;
+
+    if (e.target.tagName === 'INPUT' || len === 0) {
+      if(['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(e.key)){
         e.target.blur();
       }
     }
+    if (len === 0) return;
+
     if(e.key === 'ArrowRight'){
       e.preventDefault();
-      selectedItem.current = (selectedItem.current + 1) % filteredProducts.length;
+      selectedItem.current = (selectedItem.current + 1) % len;
       setSelectedItem(selectedItem.current);
-      console.log(selectedItem.current);
     }
     if(e.key === 'ArrowLeft'){
       e.preventDefault();
-      selectedItem.current = (selectedItem.current - 1 + filteredProducts.length) % filteredProducts.length;
+      selectedItem.current = (selectedItem.current - 1 + len) % len;
       setSelectedItem(selectedItem.current);
-      console.log(selectedItem.current);
+    }
+    if(e.key === 'ArrowDown'){
+      e.preventDefault();
+      const cols = getColumns();
+      const cur = selectedItem.current;
+      const next = cur + cols;
+
+      if(next < len){
+        selectedItem.current = next;              // item directly below
+      } else {
+        // no item directly below: if there is a partial last row, jump to the last item
+        const lastRowStart = Math.floor((len - 1) / cols) * cols;
+        if(cur < lastRowStart) selectedItem.current = len - 1;
+      }
+      setSelectedItem(selectedItem.current);
+    }
+    if(e.key === 'ArrowUp'){
+      e.preventDefault();
+      const cols = getColumns();
+      const prev = selectedItem.current - cols;
+      if(prev >= 0){
+        selectedItem.current = prev;              // item directly above
+        setSelectedItem(prev);
+      }
     }
     if(e.key === ' ' && e.target.tagName !== 'INPUT'){
       e.preventDefault();
@@ -184,7 +236,7 @@ function Shop() {
       <h2>Shop</h2>
       <div className='tabButton'>
         {coms.map((i)=>{
-          return <button style={ activeTab == coms.indexOf(i) ? {
+          return <button key={i.id ?? i.name} style={ activeTab == coms.indexOf(i) ? {
           backgroundColor: '#0d47a1',color: '#ffffffff'} : {backgroundColor: '#e2eeff',color: '#000000'}}
           onClick={()=>handleTabChange(coms.indexOf(i))}>{i.name}</button>
         })}
@@ -194,7 +246,7 @@ function Shop() {
 
       <div className="chips">
         {category.map((item, index) => (
-          <button style={
+          <button key={item.id ?? item.name} style={
             selectedChip == index ? {border: "2px solid #0d47a1"} : {border:"none"}
           } onClick={()=>setSelectedChip(index)}>{item.name}</button>
         ))}
@@ -213,7 +265,7 @@ function Shop() {
 />
 
       <div className="container">
-        <div className="items-con">
+        <div className="items-con" ref={itemsConRef}>
         {!(filteredProducts.length===0)? filteredProducts.map((item,index)=>{
           const imgSrc = item.img;
 
