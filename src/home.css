@@ -104,3 +104,13 @@
 .search-bar:focus{
   border-color: #0d47a1;
 }
+.delete_sale_btn{
+    width: 100%;
+    height: auto;
+    background-color: rgb(172, 0, 0);
+    padding: 2px;
+    color: #ffffff;
+}
+.empty_row{
+    height: 15px;
+}

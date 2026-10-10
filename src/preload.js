@@ -17,10 +17,14 @@ contextBridge.exposeInMainWorld("db", {
   addCat : (obj) => ipcRenderer.invoke("db:addCat",obj),
   deleteCat : (obj) => ipcRenderer.invoke("db:deleteCat",obj),
   delCom : (obj) => ipcRenderer.invoke("db:delCom",obj),
+  deleteSale : (saleId) => ipcRenderer.invoke("db:deleteSale",saleId),
 });
 contextBridge.exposeInMainWorld("api",{
   saveImg: (path)=>ipcRenderer.invoke("api:saveImg",path),
   selectFile: () => ipcRenderer.invoke("dialog:openFile"),
   printBill: (obj) => ipcRenderer.invoke("api:printR",obj),
-
+  listPrinters: () => ipcRenderer.invoke('print:listPrinters'),
+  getPrinterConfig: () => ipcRenderer.invoke('print:getConfig'),
+  savePrinterConfig: (cfg) => ipcRenderer.invoke('print:saveConfig', cfg),
+  testPrint: () => ipcRenderer.invoke('print:test'),
 });

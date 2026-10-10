@@ -31,7 +31,7 @@ export function initDatabase() {
       company TEXT,
       img TEXT,
       qty INTEGER,
-      isDeleted INTEGER,
+      isDeleted INTEGER
     )`,
     logErr("items")
   );
@@ -44,13 +44,12 @@ export function initDatabase() {
       sale_price INTEGER,
       qty INTEGER,
       sale_id TEXT,
+      is_deleted INTEGER DEFAULT 0,
       created_at DATETIME DEFAULT (datetime('now','localtime')),
       FOREIGN KEY (item_id) REFERENCES items(id)
     )`,
     logErr("sales")
   );
-
-
 
   db.run(
     `CREATE TABLE IF NOT EXISTS cat (
@@ -177,9 +176,9 @@ export function addbill(items){
         const sale_id= Date.now();
         const queries = items.map(item => {
            return new Promise((res,rej)=>{
-            db.run("INSERT INTO sales (item_id,price,sale_price,qty,sale_id) VALUES (?,?,?,?,?)", [item.id,item.price,item.sale_price,item.sqty,sale_id], function (err) {
+            db.run("INSERT INTO sales (item_id,price,sale_price,qty,sale_id,is_deleted) VALUES (?,?,?,?,?,0)", [item.id,item.price,item.sale_price,item.sqty,sale_id], function (err) {
        
-            if (err) rej(err);
+            if (err) return rej(err);
             db.run("UPDATE items SET qty=qty-? WHERE id=?", [item.sqty,item.id], function (err) {
        
             if (err) rej(err);
@@ -205,18 +204,42 @@ export function cleanDB(){
   })
 }
 
+// Soft-delete a whole bill (every row that shares the sale_id)
+export function deleteSale(saleId){
+  return new Promise((resolve,reject)=>{
+    db.run("UPDATE sales SET is_deleted = 1 WHERE sale_id = ?",[saleId],(err)=>{
+      if(err) reject(err);
+      else resolve("sale deleted");
+    });
+  });
+}
+
+// Deleted bills are still listed, so they still count toward the page count
 export function getPages(date){
   return new Promise((resolve,reject)=>{
-    const sql = "SELECT COUNT(DISTINCT sale_id) AS pages FROM sales WHERE strftime('%Y-%m',created_at)=?  ORDER BY created_at DESC";
+    const sql = "SELECT COUNT(DISTINCT sale_id) AS pages FROM sales WHERE strftime('%Y-%m',created_at)=?";
     db.get(sql,[date],function(err,data){
       if(err) reject(err);
       else resolve(data);
     });
   });
 }
+
+// Returns deleted sales too (flagged with is_deleted) so the UI can show them in red
 export function getSale(date,offset){
   return new Promise((resolve,reject)=>{
-    const sql = "SELECT items.title,sales.qty,sales.price,sales.sale_price,sales.sale_id,created_at FROM sales JOIN ( SELECT DISTINCT sale_id FROM sales WHERE strftime('%Y-%m',created_at)=?  ORDER BY created_at DESC LIMIT 10 OFFSET ?) g ON sales.sale_id = g.sale_id INNER JOIN items ON items.id = sales.item_id WHERE strftime('%Y-%m',created_at)=?  ORDER BY created_at DESC";
+    const sql = `
+      SELECT items.title, sales.qty, sales.price, sales.sale_price, sales.sale_id,
+             sales.created_at, IFNULL(sales.is_deleted, 0) AS is_deleted
+      FROM sales
+      JOIN (
+        SELECT DISTINCT sale_id FROM sales
+        WHERE strftime('%Y-%m', created_at) = ?
+        ORDER BY created_at DESC LIMIT 10 OFFSET ?
+      ) g ON sales.sale_id = g.sale_id
+      INNER JOIN items ON items.id = sales.item_id
+      WHERE strftime('%Y-%m', sales.created_at) = ?
+      ORDER BY sales.created_at DESC`;
     db.all(sql,[date,offset,date],function(err,rows){
       if(err) reject(err);
       else resolve(rows);
@@ -224,9 +247,10 @@ export function getSale(date,offset){
   });
 }
 
+// Totals ignore deleted sales (IFNULL handles old rows where is_deleted is NULL)
 export function getTotal(date){
   return new Promise((resolve,reject)=>{
-    const sql = "SELECT SUM(sale_price*qty) AS income, SUM(price*qty) AS cost FROM sales WHERE strftime('%Y-%m',created_at) = ?";
+    const sql = "SELECT SUM(sale_price*qty) AS income, SUM(price*qty) AS cost FROM sales WHERE strftime('%Y-%m',created_at) = ? AND IFNULL(is_deleted,0) = 0";
     db.get(sql,[date],(err,rows)=>{
       if(err) reject(err);
       else resolve(rows);
@@ -236,7 +260,7 @@ export function getTotal(date){
 
 export function getTotalDay(date){
   return new Promise((resolve,reject)=>{
-    const sql = "SELECT SUM(sale_price*qty) AS income, SUM(price*qty) AS cost FROM sales WHERE date(created_at) = ?";
+    const sql = "SELECT SUM(sale_price*qty) AS income, SUM(price*qty) AS cost FROM sales WHERE date(created_at) = ? AND IFNULL(is_deleted,0) = 0";
     db.get(sql,[date],(err,rows)=>{
       if(err) reject(err);
     

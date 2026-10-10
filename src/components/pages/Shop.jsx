@@ -140,31 +140,33 @@ function Shop() {
   }
 
   async function checkout(){
-    if(items.length!=0){
-      setPrinting(true);
-      try{
-        await window.api.printBill({items,total});
-      }catch(e){
-        setPrinting(false);
-        setMsg(msg);
-        setModal(true);
-        console.log(items);
-        
+  if(items.length!=0){
+    setPrinting(true);
+    let printed = true;
+
+    try{
+      await window.api.printBill({items,total});
+    }catch(e){
+      printed = false;
+      console.log(e);
+      // no printer saved yet: open the settings modal in App
+      if (String(e.message).includes('PRINTER_NOT_CONFIGURED')) {
+        window.dispatchEvent(new Event('open-printer-settings'));
       }
-  
-      let res = await window.db.addBill(items);
-      reset();
-      loadItems({cat:category[selectedChip].name,com:coms[activeTab].name});
-    
-      console.log(res);
-      setMsg("Bill Added");
-      setModal(true);
-   
-    setPrinting(false);
-    
     }
+
+    // the sale is saved even if printing failed, so a printer problem never loses a sale
+    let res = await window.db.addBill(items);
     reset();
+    loadItems({cat:category[selectedChip].name,com:coms[activeTab].name});
+
+    console.log(res);
+    setMsg(printed ? "Bill Added" : "Bill saved, but printing failed. Check the printer settings.");
+    setModal(true);
+    setPrinting(false);
   }
+  reset();
+}
 
   function reset(){
     setItems([]);

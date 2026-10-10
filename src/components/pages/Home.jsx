@@ -24,7 +24,9 @@ function Home() {
     const time = new Date();
     const dateMonth = `${time.getFullYear().toString()}-${month}`;
     const monthData = await window.db.getTotal(dateMonth);
-    setReportData({income: monthData.income,profit:monthData.income-monthData.cost});
+    const income = monthData.income ?? 0;
+    const cost = monthData.cost ?? 0;
+    setReportData({income: income, profit: income - cost});
   }
   async function getPages() {
     setCurrentPage(0);
@@ -32,7 +34,6 @@ function Home() {
     const dateMonth = `${time.getFullYear().toString()}-${month}`;
     const data = await window.db.getPages(dateMonth);
     const count = Math.ceil(data.pages/10);
-    console.log("call");
     setPages(count);
     
   }
@@ -44,22 +45,20 @@ function Home() {
     const todayTotal = await window.db.getTotalDay(day);
     const monthTotal = await window.db.getTotal(dateMonth);
 
-        console.log(todayTotal)
-
-      if(todayTotal.income == null){
-        todayTotal.income = 0;
-      }
-      if(todayTotal.cost == null){
-        todayTotal.cost = 0;
-      }
-      if(monthTotal.income == null){
-        monthTotal.income = 0;
-      }
-      if(monthTotal.cost == null){
-        monthTotal.cost = 0;
-      }
+    if(todayTotal.income == null){
+      todayTotal.income = 0;
+    }
+    if(todayTotal.cost == null){
+      todayTotal.cost = 0;
+    }
+    if(monthTotal.income == null){
+      monthTotal.income = 0;
+    }
+    if(monthTotal.cost == null){
+      monthTotal.cost = 0;
+    }
     setToday({income:todayTotal.income,profit:todayTotal.income - todayTotal.cost});
-    setMonthV({income:monthTotal.income,profit:monthTotal.income - todayTotal.cost});
+    setMonthV({income:monthTotal.income,profit:monthTotal.income - monthTotal.cost});
   }
 
   async function fetchrows(val,ft){
@@ -72,7 +71,6 @@ function Home() {
       itemsObj[item.sale_id].push(item);
     });
     setRows(itemsObj);
-    console.log(itemsObj);
   }
   
   async function handlePages(page) {
@@ -80,6 +78,16 @@ function Home() {
     setCurrentPage(page);
     fetchrows(month,offset)
   }
+
+  async function handleDelete(saleId) {
+    if (!window.confirm(`Delete sale ${saleId}? This cannot be undone.`)) return;
+    await window.db.deleteSale(saleId);
+    // refresh without resetting the current page
+    fetchrows(month, currentPage * 10);
+    getTotal();
+    getReportData();
+  }
+
   return (
       <div className="home">
         <div className="head-box">
@@ -118,7 +126,7 @@ function Home() {
           <thead>
             <tr>
           <th>Item Name</th>
-          <th>Quantitiy</th>
+          <th>Quantity</th>
           <th>Price</th>
           <th>Sale Price</th>
           <th>Total Sale</th>
@@ -126,38 +134,52 @@ function Home() {
           </tr>
           </thead>
           <tbody>
-           {
-            Object.entries(rows).map(([entry,items])=>{
+            {Object.entries(rows).map(([entry, items]) => {
+              const isDeleted = items[0].is_deleted === 1;
+              const bg = isDeleted ? { backgroundColor: '#ffcdd2' } : {};
               let total = 0;
-              return <>
-              <tr>
-                <td className='sale-id' colSpan={6}>SALE_ID : {entry}</td>
-              </tr>
-              
-              
-              {items.map(item => {
-                 total += item.sale_price*item.qty;
-                 return <tr>
-                    <td>{item.title}</td>
-                    <td>{item.qty}</td>
-                    <td>{item.price}</td>
-                    <td>{item.sale_price}</td>
-                    <td>{item.sale_price*item.qty}</td>
-                    <td>{item.created_at}</td>
-                   </tr> 
-              })}
-              <tr>
-                <td className='total-amount'>Total Bill</td>
-                <td></td>
-                <td></td>
-                <td></td>
-                <td className='total-bill'>{total}</td>
-                <td></td>
-              </tr>
-             </>
-            })
-           }
-          
+              return (
+                <React.Fragment key={entry}>
+                  <tr className='row' style={bg}>
+                    <td className='sale-id' colSpan={5}>
+                      SALE_ID : {entry} {isDeleted && <b style={{ color: '#b71c1c' }}>(DELETED)</b>}
+                    </td>
+                    <td>
+                      {!isDeleted && (
+                        <button className='delete_sale_btn' onClick={() => handleDelete(entry)}>Delete</button>
+                      )}
+                    </td>
+                  </tr>
+
+                  {items.map((item, i) => {
+                    total += item.sale_price * item.qty;
+                    return (
+                      <tr key={i} style={bg}>
+                        <td>{item.title}</td>
+                        <td>{item.qty}</td>
+                        <td>{item.price}</td>
+                        <td>{item.sale_price}</td>
+                        <td>{item.sale_price * item.qty}</td>
+                        <td>{item.created_at}</td>
+                      </tr>
+                    );
+                  })}
+
+                  <tr style={bg}>
+                    <td className='total-amount'>Total Bill</td>
+                    <td></td><td></td><td></td>
+                    <td className='total-bill' style={isDeleted ? { textDecoration: 'line-through' } : {}}>
+                      {total}
+                    </td>
+                    <td></td>
+                  </tr>
+                  <tr>
+                    <td colSpan={6} className='empty_row'>
+                    </td>
+                  </tr>
+                </React.Fragment>
+              );
+            })}
           </tbody>
         </table></>
         }
