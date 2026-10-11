@@ -1,7 +1,7 @@
 import React from 'react'
 
 // quantity now comes from the bill (items[].sqty) so the keyboard and the buttons stay in sync
-function Item({max,title,price,count,onIncrease,onDecrease}) {
+function Item({max,title,price,count,comp,onIncrease,onDecrease}) {
   const increase = ()=>{
     if(max == null || count<max){
         onIncrease();
@@ -14,7 +14,8 @@ function Item({max,title,price,count,onIncrease,onDecrease}) {
   }
   return (
     <div className="item">
-         <p>{title}</p>
+         <p>{title} <span className='comp'>[{comp}]</span></p>
+         
         <div className="sec">
             <p>Rs.{price}</p>
             <div className="shifter">
