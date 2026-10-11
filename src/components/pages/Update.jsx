@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react'
-import MonthSelect from '../monthSelect';
 import AlertBox from '../alertbox';
 
 function Update() {
@@ -19,6 +18,7 @@ function Update() {
   const [modal,setModal] = useState(false);
   const [msg,setMsg] = useState("");
   const [coms,setComs] = useState([]);
+  const [search,setSearch] = useState("");
 
   const qtyRef = useRef(0);
   const priceRef = useRef(0);
@@ -29,14 +29,13 @@ function Update() {
   useEffect(() => {  
     start();
     setPopupData([]);
+    setSearch("");
     
   }, [selectedChip,activeTab]);
   async function start() {
     let obj = await loadComsCats();
     let rows = await window.db.getItems(obj);
     setItems(rows);
-
-    console.log(category[selectedChip].name);
  } 
   async function loadComsCats() {
     let coms = await window.db.getCompanies();
@@ -79,7 +78,7 @@ function Update() {
   async function itemUpdate(item) {
     const itemObj =  {id:item.id,price:priceRef.current.value,sale_price:sale_priceRef.current.value,qty:qtyRef.current.value};
     console.log(itemObj);
-    let res = await db.updateItem(itemObj);
+    let res = await window.db.updateItem(itemObj);
     if(res=="updated"){
       setPopup(false);
     }
@@ -88,6 +87,11 @@ function Update() {
     setModal(true);
     await getItems();
   }
+
+  const filteredItems = items.filter((item) =>
+    (item.title ?? "").toLowerCase().includes(search.trim().toLowerCase())
+  );
+
   return (
     <> 
     <div className="popup-fix" style={
@@ -136,7 +140,7 @@ function Update() {
         <div className='tabButton'>
           {
             coms.map((item,index)=>{
-              return  <button style={activeTab == index ? {
+              return  <button key={item.id ?? index} style={activeTab == index ? {
              backgroundColor: '#0d47a1',color: '#ffffffff'} : {backgroundColor: '#e2eeff',color: '#000000'}}
              onClick={()=>handleTabChange(index)}>{item.name}</button>
             })
@@ -147,10 +151,21 @@ function Update() {
 
       <div className="chips">
         {category.map((item, index) => (
-          <button style={
+          <button key={item.id ?? index} style={
             selectedChip == index ? {border: "2px solid #0d47a1"} : {border:"none"}
           } onClick={()=>setSelectedChip(index)}>{item.name}</button>
         ))}
+      </div>
+
+      <div className="search-box">
+        <input
+          type="text"
+          className="search-bar"
+          placeholder="Search items..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        
       </div>
         
         <table className='edit-table'>
@@ -165,26 +180,31 @@ function Update() {
           </thead>
           <tbody>
           {
-            items.map((item)=>{
-              return <tr key={item.id}>
-            <td>{item.title}</td>
-            <td className='available'>{item.qty}</td>
-            <td>Rs. {item.price}</td>
-            <td>Rs. {item.sale_price}</td>
-            <td>
-              <button className='up-btn' onClick={()=>{
-                handleUpdate(item);
-              }}>Update</button>
-              <button className='del-btn' onClick={()=>{
-                handleDelete(item);
-              }}>Delete</button>
-            </td>
-          </tr>
-            })
+            filteredItems.length === 0 ? (
+              <tr>
+                <td colSpan={5} style={{ textAlign: "center", padding: "16px" }}>
+                  No items found
+                </td>
+              </tr>
+            ) : (
+              filteredItems.map((item)=>{
+                return <tr key={item.id}>
+                  <td>{item.title}</td>
+                  <td className='available'>{item.qty}</td>
+                  <td>Rs. {item.price}</td>
+                  <td>Rs. {item.sale_price}</td>
+                  <td>
+                    <button className='up-btn' onClick={()=>{
+                      handleUpdate(item);
+                    }}>Update</button>
+                    <button className='del-btn' onClick={()=>{
+                      handleDelete(item);
+                    }}>Delete</button>
+                  </td>
+                </tr>
+              })
+            )
           }
-          
-            
-          
           </tbody>
         </table>
        </div>

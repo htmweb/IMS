@@ -88,6 +88,10 @@ function Shop() {
       reset();
     }
     else if(e.target.tagName == 'INPUT'){
+      if(e.key === 'Escape'){
+        document.getElementById("shop_search").blur();
+        e.preventDefault();
+      }
       return;
     }
     else if(e.key === 'Alt' || e.key === 'AltGraph'){
@@ -96,6 +100,7 @@ function Shop() {
       input.focus();
     }
     else if(e.key === 'Escape'){
+      document.getElementById("shop_search").blur();
       e.preventDefault();
       setSearch("");
       setItems(prev => prev.slice(0, -1));
