@@ -370,7 +370,7 @@ async function printReceipt(items, total) {
 
   r.line("");
   r.align('center').size(0,0).feed(1);
-  if (cfg.footer) wrapText("Call +94 76 883 7 993 to create your solution.", L.LINE).forEach(l => r.line(l));
+  if (cfg.footer) wrapText("Need a POS system? cookielabslk@gmail.com", L.LINE).forEach(l => r.line(l));
 
   r.cut();
 

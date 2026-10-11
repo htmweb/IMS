@@ -90,6 +90,11 @@ function Shop() {
     else if(e.target.tagName == 'INPUT'){
       return;
     }
+    else if(e.key === 'Alt' || e.key === 'AltGraph'){
+      e.preventDefault();
+      const input = document.getElementById("shop_search");
+      input.focus();
+    }
     else if(e.key === 'Escape'){
       e.preventDefault();
       setSearch("");
@@ -268,6 +273,7 @@ function Shop() {
       <h2>Shop</h2>
     <input
         className="search-bar"
+        id='shop_search'
         type="text"
         placeholder="Search by item, company or category"
         value={search}
