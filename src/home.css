@@ -119,3 +119,7 @@
     font-weight: 100;
     color: #0d47a1;
 }
+.day-input::-webkit-calendar-picker-indicator{
+    filter: invert(1);
+    cursor: pointer;
+}

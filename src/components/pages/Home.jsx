@@ -12,26 +12,29 @@ function Home() {
   const [reportData,setReportData] = useState({});
   const [pages,setPages] = useState(0);
   const [currentPage,setCurrentPage] = useState(0);
+  const [day,setDay] = useState("");   // "" = whole month, otherwise "YYYY-MM-DD"
 
   useEffect(()=>{
     getPages();
     fetchrows(month,0);
     getTotal();
     getReportData();
-  },[month]);
+  },[month, day]);
 
   async function getReportData() {
     const time = new Date();
     const dateMonth = `${time.getFullYear().toString()}-${month}`;
-    const monthData = await window.db.getTotal(dateMonth);
-    const income = monthData.income ?? 0;
-    const cost = monthData.cost ?? 0;
+    const data = day
+      ? await window.db.getTotalDay(day)
+      : await window.db.getTotal(dateMonth);
+    const income = data.income ?? 0;
+    const cost = data.cost ?? 0;
     setReportData({income: income, profit: income - cost});
   }
   async function getPages() {
     setCurrentPage(0);
     const time = new Date();
-    const dateMonth = `${time.getFullYear().toString()}-${month}`;
+    const dateMonth = day || `${time.getFullYear().toString()}-${month}`;
     const data = await window.db.getPages(dateMonth);
     const count = Math.ceil(data.pages/10);
     setPages(count);
@@ -63,7 +66,7 @@ function Home() {
 
   async function fetchrows(val,ft){
     const time = new Date();
-    const d = `${time.getFullYear().toString()}-${val.toString().padStart(2,'0')}`;
+    const d = day || `${time.getFullYear().toString()}-${val.toString().padStart(2,'0')}`;
     const rows = await window.db.getSale(d,ft);
     const itemsObj = {};
     rows.forEach(item => {
@@ -73,6 +76,16 @@ function Home() {
     setRows(itemsObj);
   }
   
+  function handleDay(e){
+    const v = e.target.value;      // "YYYY-MM-DD" or ""
+    setDay(v);
+    if(v) setMonth(v.slice(5,7));  // keep the month dropdown in sync with the chosen day
+  }
+  function changeMonth(m){
+    setDay("");                    // picking a month goes back to the month view
+    setMonth(m);
+  }
+
   async function handlePages(page) {
     const offset = page*10;
     setCurrentPage(page);
@@ -101,12 +114,15 @@ function Home() {
       </div>
 
       <h2 className='report-txt'>Report</h2>
-      <p className='month-txt'>Month : <MonthSelect month={month} setMonth={setMonth} fetchrows={fetchrows}/>
+      <p className='month-txt'>Month : <MonthSelect month={month} setMonth={changeMonth} fetchrows={fetchrows}/>
+        &nbsp; Day : <input type="date" className='month-btn day-input' value={day} onChange={handleDay}
+          min={`${new Date().getFullYear()}-01-01`} max={`${new Date().getFullYear()}-12-31`} />
+        {day && <button className='month-btn' onClick={()=>setDay("")}>Clear</button>}
         </p>
          {(Object.keys(rows).length === 0) ? <div className='emp'>No Sales</div> : 
         <>
-         <p className='income-stxt'>Income in selected month :<span className="inc-val"> Rs. {reportData.income}</span></p>
-         <p className='income-stxt'>Profit in selected month :<span className="inc-val"> Rs. {reportData.profit}</span></p>
+         <p className='income-stxt'>Income in selected {day ? 'day' : 'month'} :<span className="inc-val"> Rs. {reportData.income}</span></p>
+         <p className='income-stxt'>Profit in selected {day ? 'day' : 'month'} :<span className="inc-val"> Rs. {reportData.profit}</span></p>
         <div className='page-buttons'>
         { pages !=0 ? Array.from({length:pages}).map((_,index)=>{
           

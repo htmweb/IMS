@@ -217,8 +217,8 @@ export function deleteSale(saleId){
 // Deleted bills are still listed, so they still count toward the page count
 export function getPages(date){
   return new Promise((resolve,reject)=>{
-    const sql = "SELECT COUNT(DISTINCT sale_id) AS pages FROM sales WHERE strftime('%Y-%m',created_at)=?";
-    db.get(sql,[date],function(err,data){
+    const sql = "SELECT COUNT(DISTINCT sale_id) AS pages FROM sales WHERE substr(created_at,1,length(?))=?";
+    db.get(sql,[date,date],function(err,data){
       if(err) reject(err);
       else resolve(data);
     });
@@ -234,13 +234,13 @@ export function getSale(date,offset){
       FROM sales
       JOIN (
         SELECT DISTINCT sale_id FROM sales
-        WHERE strftime('%Y-%m', created_at) = ?
+        WHERE substr(created_at,1,length(?)) = ?
         ORDER BY created_at DESC LIMIT 10 OFFSET ?
       ) g ON sales.sale_id = g.sale_id
       INNER JOIN items ON items.id = sales.item_id
-      WHERE strftime('%Y-%m', sales.created_at) = ?
+      WHERE substr(sales.created_at,1,length(?)) = ?
       ORDER BY sales.created_at DESC`;
-    db.all(sql,[date,offset,date],function(err,rows){
+    db.all(sql,[date,date,offset,date,date],function(err,rows){
       if(err) reject(err);
       else resolve(rows);
     });
