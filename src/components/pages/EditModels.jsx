@@ -7,6 +7,7 @@ function EditModels() {
   const [modal,setModal] = useState(false);
   const [msg,setMsg] = useState("");
   const [selectedDelCom,setSelectedDelCom] = useState();
+  const [confirm,setConfirm] = useState(null);
   const compRef = useRef();
   const selectCom = useRef();
   const catRef = useRef();
@@ -72,6 +73,17 @@ function EditModels() {
         setModal(true);
       }
   }
+  // Delete buttons only open the confirmation popup; the real delete runs when the user confirms
+  function askDeleteCat() {
+    if(comps.length==0 || cats.length==0) return;
+    let comId = delCom.current.value;
+    let comName = comps.find(i=>i.id==comId).name;
+    setConfirm({type:"cat",name:delCat.current.value,comName:comName});
+  }
+  function askDeleteCom() {
+    if(comps.length==0) return;
+    setConfirm({type:"com",name:delSelectCom.current.value});
+  }
   async function addCat() {
     let comName = selectCom.current.value;
     let catName = catRef.current.value;
@@ -133,7 +145,7 @@ function EditModels() {
           
         </select>
         <button  className='add-btn' onClick={async()=>{
-         await deleteCat();
+         askDeleteCat();
         }} style={{
           backgroundColor:"red"
         }}>Delete Category</button>
@@ -155,9 +167,28 @@ function EditModels() {
         <button style={{
           backgroundColor:"red"
         }} className='add-btn' onClick={async()=>{
-          await deleteCom();
+          askDeleteCom();
          }}>Delete Company</button>
        </div>
+       {confirm && (
+        <div className="popup-fix" style={{display:"block"}}>
+          <div className="popup">
+            <h2>{confirm.type=="cat" ? "Delete Category" : "Delete Company"}</h2>
+            <h4>Name: {confirm.name}</h4>
+            {confirm.type=="cat" && <h4>Company: {confirm.comName}</h4>}
+            <h3>{confirm.type=="cat" ? "Are you sure to delete this category and all its items?" : "Are you sure to delete this company, its categories and all its items?"}</h3>
+            <button className='popup-up' onClick={async()=>{
+              const type = confirm.type;
+              setConfirm(null);
+              if(type=="cat") await deleteCat();
+              else await deleteCom();
+            }}>Delete</button>
+            <button className='popup-close' onClick={()=>{
+              setConfirm(null);
+            }}>Cancel</button>
+          </div>
+        </div>
+       )}
        {
      modal && <AlertBox setModal={()=>{setModal(null)}} msg={msg}/> 
      }
