@@ -154,7 +154,7 @@ export function getShopItems({cat,com}) {
 }
 export function updateItem(item){
   return new Promise((resolve,reject)=>{
-    db.run("UPDATE items SET price=?,qty=?,sale_price=? WHERE id=?",[item.price,item.qty,item.sale_price,item.id],(err)=>{
+    db.run("UPDATE items SET title=?,price=?,qty=?,sale_price=? WHERE id=?",[item.title,item.price,item.qty,item.sale_price,item.id],(err)=>{
       if(err) reject(err);
       else resolve("updated");
     });

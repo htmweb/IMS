@@ -23,6 +23,7 @@ function Update() {
   const qtyRef = useRef(0);
   const priceRef = useRef(0);
   const sale_priceRef = useRef(0);
+  const titleRef = useRef("");
   
 
 
@@ -76,7 +77,13 @@ function Update() {
   }
 
   async function itemUpdate(item) {
-    const itemObj =  {id:item.id,price:priceRef.current.value,sale_price:sale_priceRef.current.value,qty:qtyRef.current.value};
+    const newTitle = titleRef.current.value.trim();
+    if(!newTitle){
+      setMsg("Item name cannot be empty");
+      setModal(true);
+      return;
+    }
+    const itemObj =  {id:item.id,title:newTitle,price:priceRef.current.value,sale_price:sale_priceRef.current.value,qty:qtyRef.current.value};
     console.log(itemObj);
     let res = await window.db.updateItem(itemObj);
     if(res=="updated"){
@@ -99,7 +106,8 @@ function Update() {
     }>
       <div className="popup">
        <h2>Update Item</h2>
-       <h4>Name: {popupData.title}</h4>
+        <label htmlFor="title">Name: </label>
+       <input key={popupData.id+"title"} type="text" id='title' ref={titleRef} defaultValue={popupData.title}/>
         <label htmlFor="qty">Available QTY: </label>
        <input key={popupData.id} type="number" id='qty' ref={qtyRef} defaultValue={popupData.qty}/>
         <label htmlFor="price">Price: </label>
