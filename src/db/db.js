@@ -31,7 +31,8 @@ export function initDatabase() {
       company TEXT,
       img TEXT,
       qty INTEGER,
-      isDeleted INTEGER
+      isDeleted INTEGER,
+      unit TEXT DEFAULT 'any'
     )`,
     logErr("items")
   );
@@ -60,7 +61,13 @@ export function initDatabase() {
       FOREIGN KEY (cid) REFERENCES company(id)
     )`,
     logErr("cat")
-  )
+  );
+
+  // Migration: add the unit column to existing databases (m, ft or any).
+  // On later launches the column already exists, so that error is ignored.
+  db.run("ALTER TABLE items ADD COLUMN unit TEXT DEFAULT 'any'", (err) => {
+    if (err && !/duplicate column/i.test(err.message)) console.error("items unit column error:", err.message);
+  });
 });
 
  resolve();
@@ -272,8 +279,8 @@ export function insertItem(item){
   return new Promise((resolve,reject)=>{
     const sql = `
       INSERT INTO items 
-      (title, price, category, img, qty, company, sale_price, isDeleted) 
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      (title, price, category, img, qty, company, sale_price, isDeleted, unit) 
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
 
     const values = [
@@ -284,7 +291,8 @@ export function insertItem(item){
       item.qty,
       item.com,
       item.sale_price,
-      0
+      0,
+      item.unit || 'any'
     ];
 
     db.run(sql, values, function (err) {

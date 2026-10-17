@@ -15,6 +15,7 @@ function Add() {
   const spriceRef = useRef();
   const chipRef = useRef();
   const comRef = useRef();
+  const unitRef = useRef();
 
 
   useEffect(()=>{
@@ -57,7 +58,8 @@ function Add() {
       qty: Number(qtyRef.current.value) || 0,
       com : comRef.current.value,
       cat: cat[chipRef.current.value].name,
-      img: path
+      img: path,
+      unit: unitRef.current.value
     }
     let res = await window.db.insertItem(itemObj);
     console.log(typeof(itemObj.img));
@@ -85,6 +87,11 @@ function Add() {
         {(filePath !="" || filePath != null) ? "Selected File: "+filePath : ""}
         <textarea rows={3} type="text" ref={titleRef} placeholder='Item Title'/>
         <input className='add-input' ref={qtyRef} type="number" placeholder='Quantity '/>
+        <select ref={unitRef} className='add-selector' name="unit" defaultValue="any">
+          <option value="any">Unit: Any (no unit)</option>
+          <option value="m">Unit: Meter (m)</option>
+          <option value="ft">Unit: Feet (ft)</option>
+        </select>
         <input className='add-input' ref={priceRef} type="number" placeholder='Price'/>
         <input className='add-input' ref={spriceRef} type="number" placeholder='Sale Price'/>
        

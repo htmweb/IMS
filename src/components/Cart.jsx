@@ -12,7 +12,7 @@ export default function Cart({items,checkout,reset,total,onAdd,onRemove,printing
             <div className="item-con">
 
              {items.map((item)=>{
-              return (<Item key={item.id} count={item.sqty} max={item.qty} title={item.title} price={item.sale_price} comp={item.company} onIncrease={()=>onAdd(item)} onDecrease={()=>onRemove(item)}/>);
+              return (<Item key={item.id} count={item.sqty} max={item.qty} unit={item.unit} title={item.title} price={item.sale_price} comp={item.company} onIncrease={()=>onAdd(item)} onDecrease={()=>onRemove(item)}/>);
             })}
             </div>
 
