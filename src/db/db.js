@@ -1,5 +1,5 @@
 // main/db.js
-import path, { resolve } from "path";
+import path from "path";
 import { app } from "electron";
 const sqlite3 = require("C:/node_modules_global/node_modules/sqlite3").verbose();
 
@@ -30,7 +30,7 @@ export function initDatabase() {
       category TEXT,
       company TEXT,
       img TEXT,
-      qty INTEGER,
+      qty DOUBLE,
       isDeleted INTEGER,
       unit TEXT DEFAULT 'any'
     )`,

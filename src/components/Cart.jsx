@@ -1,6 +1,7 @@
 import Item from "./item";
+import { shownUnit, maxInShown, baseQty, fmt, stepOf } from "./unitUtils";
 
-export default function Cart({items,checkout,reset,total,onAdd,onRemove,printing}){
+export default function Cart({items,checkout,reset,total,onAdd,onRemove,onUnitChange,printing}){
 
     return (
         <div className="cart" >
@@ -12,7 +13,9 @@ export default function Cart({items,checkout,reset,total,onAdd,onRemove,printing
             <div className="item-con">
 
              {items.map((item)=>{
-              return (<Item key={item.id} count={item.sqty} max={item.qty} unit={item.unit} title={item.title} price={item.sale_price} comp={item.company} onIncrease={()=>onAdd(item)} onDecrease={()=>onRemove(item)}/>);
+              return (
+                <Item key={item.id} itemId={item.id} count={fmt(item.sqty)} max={fmt(maxInShown(item))} unit={shownUnit(item)} title={item.title} price={fmt(item.sale_price*baseQty(item,1))} comp={item.company} onIncrease={()=>onAdd(item, stepOf(item.unit))} onDecrease={()=>onRemove(item, stepOf(item.unit))} onUnitChange={(u)=>onUnitChange(item,u)}/>
+              );
             })}
             </div>
 

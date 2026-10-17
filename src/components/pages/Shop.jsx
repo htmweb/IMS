@@ -2,6 +2,7 @@ import Cart from '../Cart'
 import { useEffect, useRef, useState } from 'react'
 import Loader from '../loading'
 import AlertBox from '../alertbox'
+import { stepOf, baseQty, convert, shownUnit, hasUnit } from '../unitUtils'
 
 
 
@@ -13,7 +14,7 @@ const normalize = (text) =>
 function Shop() {
   const [items,setItems] = useState([]);
   // total is derived from the items so it can never go out of sync with quantities
-  const total = items.reduce((sum,i)=> sum + i.sale_price * (i.sqty ?? 1), 0);
+  const total = Number(items.reduce((sum,i)=> sum + i.sale_price * baseQty(i, i.sqty ?? 1), 0).toFixed(2));
   const [modal,setModal] = useState(false);
   const [msg,setMsg] = useState("");
   const [products,setProducts] = useState([]);
@@ -74,6 +75,12 @@ function Shop() {
 
 
  const handleCheckout = async (e) => {
+    // Insert: switch the last item in the bill between m and ft (does nothing for items without a unit)
+    if(e.key === 'Insert'){
+      e.preventDefault();
+      if(!e.repeat) toggleLastUnit();
+      return;
+    }
     if (e.target.tagName === 'INPUT' && e.key === 'Enter') {
       e.target.blur();
       return;
@@ -218,8 +225,18 @@ function Shop() {
   try{
     let printed = true;
 
+    // database: always in the item's own unit, so stock and sales stay consistent
+    const dbItems = items.map(i=>({...i, sqty:Number(baseQty(i).toFixed(4))}));
+    // receipt: in the unit shown in the bill; the price is adjusted so qty x price = the real line total
+    const printItems = items.map(i=>{
+      const shown = shownUnit(i);
+      const q = Number(i.sqty.toFixed(2));
+      if(shown === i.unit) return {...i, sqty:q};
+      return {...i, unit:shown, sqty:q, sale_price:(i.sale_price*baseQty(i))/q};
+    });
+
     try{
-      await window.api.printBill({items,total});
+      await window.api.printBill({items:printItems,total});
     }catch(e){
       printed = false;
       console.log(e);
@@ -230,7 +247,7 @@ function Shop() {
     }
 
     // the sale is saved even if printing failed, so a printer problem never loses a sale
-    let res = await window.db.addBill(items);
+    let res = await window.db.addBill(dbItems);
     reset();
     await loadAll();   // refresh stock for all companies
 
@@ -252,25 +269,47 @@ function Shop() {
   }
 
   // add the item, or +1 quantity if it is already in the bill (capped by stock)
-  function addItem(item){
+  function addItem(item, step = stepOf(item?.unit)){
     if(!item) return;
     setItems(prev=>{
       const found = prev.find(i=>i.id==item.id);
-      if(!found) return [...prev,{...item, sqty:1}];
-      if(found.qty != null && found.sqty >= found.qty) return prev; // no more stock
-      return prev.map(i=> i.id==item.id ? {...i, sqty:i.sqty+1} : i);
+      if(!found) return [...prev,{...item, sqty:Math.min(step, item.qty ?? step)}];
+      if(found.qty != null && baseQty(found, found.sqty + step) > found.qty + 1e-9) return prev; // no more stock
+      return prev.map(i=> i.id==item.id ? {...i, sqty:i.sqty+step} : i);
     });
   }
 
   // remove one quantity; when it reaches 0 the item is removed from the bill
-  function removeOne(item){
+  function removeOne(item, step = stepOf(item?.unit)){
     if(!item) return;
     setItems(prev=>{
       const found = prev.find(i=>i.id==item.id);
       if(!found) return prev;
-      if(found.sqty <= 1) return prev.filter(i=>i.id!=item.id);
-      return prev.map(i=> i.id==item.id ? {...i, sqty:i.sqty-1} : i);
+      if(found.sqty <= step) return prev.filter(i=>i.id!=item.id);
+      return prev.map(i=> i.id==item.id ? {...i, sqty:i.sqty-step} : i);
     });
+  }
+
+  // switch an m/ft item between m and ft: the quantity number stays (always in 0.25 steps) and the line total changes with the unit
+  function changeUnit(item,newUnit){
+    setItems(prev=>prev.map(i=>{
+      if(i.id!=item.id || !hasUnit(i.unit)) return i;
+      if(shownUnit(i) === newUnit) return i;
+      let sqty = i.sqty;
+      // the same number in the new unit can be more than the stock: cap it to the stock, in 0.25 steps
+      if(i.qty != null && convert(sqty, newUnit, i.unit) > i.qty + 1e-9){
+        const step = stepOf(newUnit);
+        sqty = Math.floor(convert(i.qty, i.unit, newUnit) / step) * step;
+        if(sqty <= 0) return i;
+      }
+      return {...i, sqty, sunit:newUnit};
+    }));
+  }
+
+  function toggleLastUnit(){
+    const last = items[items.length - 1];
+    if(!last || !hasUnit(last.unit)) return;
+    changeUnit(last, shownUnit(last) === 'm' ? 'ft' : 'm');
   }
 
   return ( loading ? <Loader/> :
@@ -318,7 +357,7 @@ function Shop() {
         </div>
       </div>
       
-      <Cart total={total} printing={printing} items={items} checkout={checkout} reset={reset} onAdd={addItem} onRemove={removeOne}/>
+      <Cart total={total} printing={printing} items={items} checkout={checkout} reset={reset} onAdd={addItem} onRemove={removeOne} onUnitChange={changeUnit}/>
       {
      modal && <AlertBox setModal={()=>{setModal(null)}} msg={msg}/> 
      }
