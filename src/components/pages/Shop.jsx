@@ -134,6 +134,15 @@ function Shop() {
  const handleSelect = async (e) => {
     const len = filteredProducts.length;
 
+    // Home: jump to the search bar (skipped while typing so Home still moves the cursor inside the input)
+    if (e.key === 'Home' && e.target.tagName !== 'INPUT') {
+      e.preventDefault();
+      const input = document.getElementById("shop_search");
+      input?.focus();
+      input?.select();
+      return;
+    }
+
     if (e.target.tagName === 'INPUT' || len === 0) {
       if(['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(e.key)){
         e.target.blur();
@@ -290,13 +299,13 @@ function Shop() {
     });
   }
 
-  // switch an m/ft item between m and ft: the quantity number stays (always in 0.25 steps) and the line total changes with the unit
+  // switch an m/ft item between m and ft: the quantity number stays (always in 0.5 steps) and the line total changes with the unit
   function changeUnit(item,newUnit){
     setItems(prev=>prev.map(i=>{
       if(i.id!=item.id || !hasUnit(i.unit)) return i;
       if(shownUnit(i) === newUnit) return i;
       let sqty = i.sqty;
-      // the same number in the new unit can be more than the stock: cap it to the stock, in 0.25 steps
+      // the same number in the new unit can be more than the stock: cap it to the stock, in 0.5 steps
       if(i.qty != null && convert(sqty, newUnit, i.unit) > i.qty + 1e-9){
         const step = stepOf(newUnit);
         sqty = Math.floor(convert(i.qty, i.unit, newUnit) / step) * step;

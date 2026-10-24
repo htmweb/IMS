@@ -3,8 +3,8 @@ export const FT_PER_M = 3.28;
 
 export const hasUnit = (unit) => unit === 'm' || unit === 'ft';
 
-// m and ft items move in steps of 0.25, everything else in steps of 1
-export const stepOf = (unit) => hasUnit(unit) ? 0.25 : 1;
+// m and ft items move in steps of 0.5, everything else in steps of 1
+export const stepOf = (unit) => hasUnit(unit) ? 0.5 : 1;
 
 // the unit currently chosen in the bill (falls back to the item's own unit)
 export const shownUnit = (item) => hasUnit(item.unit) ? (item.sunit ?? item.unit) : item.unit;

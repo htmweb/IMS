@@ -345,10 +345,11 @@ async function printReceipt(items, total) {
 
   items.forEach(item => {
     const qty = item.sqty ?? 1;
+    const unit = (item.unit === 'm' || item.unit === 'ft') ? ` ${item.unit}` : ''; // m / ft after the quantity, nothing for items without a unit
     const price = item.sale_price;
     const label = [item.name ?? item.title, item.company].filter(Boolean).join(' - ');
     wrapText(label, L.LINE).forEach(l => r.line(l));
-    r.line(row(`   ${qty} x ${money(price)}`, money(qty * price), L.LINE));
+    r.line(row(`   ${qty}${unit} x ${money(price)}`, money(qty * price), L.LINE));
   });
 
   r.line(L.DASH);

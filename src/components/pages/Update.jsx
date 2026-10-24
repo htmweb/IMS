@@ -1,6 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react'
 import AlertBox from '../alertbox';
 
+// lower-case and drop everything except letters/numbers (spaces, dashes, dots...) so
+// "Coca-Cola", "coca cola" and "COCACOLA" all become "cocacola"
+const normalize = (text) =>
+  String(text ?? "").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
+
+// returns the unit text, or "" when the item has no real unit
+const getUnit = (unit) => {
+  const u = String(unit ?? "").trim();
+  return !u || ["none", "any", "n/a", "-"].includes(u.toLowerCase()) ? "" : u;
+};
+
 function Update() {
   const [activeTab, setActiveTab] = useState(0); 
   const comp = ['akra','laxapana','other'];
@@ -35,6 +46,10 @@ function Update() {
   }, [selectedChip,activeTab]);
   async function start() {
     let obj = await loadComsCats();
+    if(!obj){
+      setItems([]);
+      return;
+    }
     let rows = await window.db.getItems(obj);
     setItems(rows);
  } 
@@ -44,6 +59,10 @@ function Update() {
     let cats = await window.db.getCats({id});
     setCategory(cats);
     setComs(coms);
+    if(cats.length === 0){
+      return null;
+    }
+    
     return ({cat:cats[selectedChip].name,com:coms[activeTab].name});
   }
   async function getItems() {
@@ -95,9 +114,23 @@ function Update() {
     await getItems();
   }
 
-  const filteredItems = items.filter((item) =>
-    (item.title ?? "").toLowerCase().includes(search.trim().toLowerCase())
-  );
+  // same search as the Shop page: every word typed must be found somewhere in the item name + company + category.
+  // case, spaces/symbols and the order of the words are ignored.
+  const terms = search.split(/\s+/).map(normalize).filter(Boolean);
+  const filteredItems = items
+    .filter((item) => {
+      const haystack = normalize(`${item.title ?? ""} ${item.company ?? ""} ${item.category ?? ""}`);
+      return terms.every(t => haystack.includes(t));
+    })
+    .sort((a, b) => {
+      const qa = parseFloat(a.qty);
+      const qb = parseFloat(b.qty);
+      // items with a missing/non-numeric qty go to the bottom
+      if (isNaN(qa) && isNaN(qb)) return 0;
+      if (isNaN(qa)) return 1;
+      if (isNaN(qb)) return -1;
+      return qa - qb;
+    });
 
   return (
     <> 
@@ -108,8 +141,13 @@ function Update() {
        <h2>Update Item</h2>
         <label htmlFor="title">Name: </label>
        <input key={popupData.id+"title"} type="text" id='title' ref={titleRef} defaultValue={popupData.title}/>
-        <label htmlFor="qty">Available QTY: </label>
-       <input key={popupData.id} type="number" id='qty' ref={qtyRef} defaultValue={popupData.qty}/>
+        <label htmlFor="qty">
+          Available QTY{getUnit(popupData.unit) ? ` (${getUnit(popupData.unit)})` : ""}:{" "}
+        </label>
+       <div style={{display:"flex", alignItems:"center", gap:"8px"}}>
+         <input key={popupData.id} type="number" step="any" id='qty' ref={qtyRef} defaultValue={popupData.qty}/>
+         {getUnit(popupData.unit) && <span>{getUnit(popupData.unit)}</span>}
+       </div>
         <label htmlFor="price">Price: </label>
        <input key={popupData.id+"price"} type="number" id='price' ref={priceRef} defaultValue={popupData.price}/>
         <label htmlFor="sale_price">Sale price: </label>
@@ -198,7 +236,7 @@ function Update() {
               filteredItems.map((item)=>{
                 return <tr key={item.id}>
                   <td>{item.title}</td>
-                  <td className='available'>{item.qty}</td>
+                  <td className='available'>{item.qty}{getUnit(item.unit) ? ` ${getUnit(item.unit)}` : ""}</td>
                   <td>Rs. {item.price}</td>
                   <td>Rs. {item.sale_price}</td>
                   <td>
