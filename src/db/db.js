@@ -168,6 +168,16 @@ export function updateItem(item){
   });
 }
 
+// Image-only update: touches nothing except the img column
+export function updateItemImage({id,img}){
+  return new Promise((resolve,reject)=>{
+    db.run("UPDATE items SET img=? WHERE id=?",[img,id],(err)=>{
+      if(err) reject(err);
+      else resolve("image updated");
+    });
+  });
+}
+
 export function deleteItem(id){
   return new Promise((resolve,reject)=>{
     db.run("UPDATE items SET isDeleted = 1 WHERE id=?",[id],(err)=>{

@@ -6,7 +6,7 @@ import { execFile } from 'node:child_process';
 import { promises as fs } from 'fs';
 import {
   initDatabase, getItems, addbill, getSale, getTotal, getTotalDay, getPages,
-  updateItem, deleteItem, getShopItems, cleanDB, insertItem, getCats,
+  updateItem, updateItemImage, deleteItem, getShopItems, cleanDB, insertItem, getCats,
   getCompanies, addComp, addCat, deleteCat, delCom, deleteSale,
 } from './db/db.js';
 
@@ -402,9 +402,26 @@ ipcMain.handle("dialog:openFile", async () => {
   if (canceled) return null;
   return filePaths[0]; // absolute file path
 });
+ipcMain.handle("db:updateItemImage", async (_e, obj) => await updateItemImage(obj));
+
+ipcMain.handle("api:deleteImg", async (_e, imgPath) => {
+  try {
+    if (!imgPath) return "no image";
+    const p = String(imgPath).replace(/^file:\/\/\//i, "");
+    // safety: only delete inside the folder where saveImg stores images
+    const imgDir = path.resolve(app.getPath('userData'), 'images');
+    if (!path.resolve(p).startsWith(imgDir + path.sep)) return "blocked";
+    await fs.unlink(p); // fs here is already fs.promises
+    return "deleted";
+  } catch (err) {
+    console.error("deleteImg error:", err.message);
+    return "failed";
+  }
+});
 // Quit when all windows are closed, except on macOS. There, it's common
 // for applications and their menu bar to stay active until the user quits
 // explicitly with Cmd + Q.
+
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit();

@@ -12,6 +12,14 @@ const getUnit = (unit) => {
   return !u || ["none", "any", "n/a", "-"].includes(u.toLowerCase()) ? "" : u;
 };
 
+// turns the saved img value into something <img> can load
+const getImgSrc = (img) => {
+  const p = String(img ?? "").trim();
+  if (!p) return "";
+  if (/^(https?:|data:|file:|blob:)/i.test(p)) return p;
+  return "file:///" + p.replace(/\\/g, "/");
+};
+
 function Update() {
   const [activeTab, setActiveTab] = useState(0); 
   const comp = ['akra','laxapana','other'];
@@ -24,6 +32,8 @@ function Update() {
 
   const [popup,setPopup] = useState(false);
   const [popupDel,setPopupDel] = useState(false);
+  const [popupImg,setPopupImg] = useState(false);
+  const [imgFailed,setImgFailed] = useState(false);
   const [popupData,setPopupData] = useState({});
   const [items,setItems] = useState([]);
   const [modal,setModal] = useState(false);
@@ -80,6 +90,39 @@ function Update() {
     if(popupData){
       setPopup(true);
     } 
+  }
+
+  function handleImage(item){
+    setPopupData(item);
+    setImgFailed(false);
+    setPopupImg(true);
+  }
+
+  async function updateImageOnly(){
+    let saved = "";
+    try {
+      const r = await window.api.selectFile();
+      const p = typeof r === "string" ? r : (r?.filePaths?.[0] ?? r?.filePath);
+      if(!p) return; // user cancelled the dialog
+
+      const oldImg = popupData.img;
+      saved = await window.api.saveImg(p);
+      const res = await window.db.updateItemImage({id:popupData.id,img:saved});
+
+      if(res === "image updated"){
+        // DB points at the new image now, so the old file can go
+        if(oldImg) await window.api.deleteImg(oldImg);
+        setPopupData({...popupData,img:saved});
+        setImgFailed(false);
+        await getItems();
+      }
+    } catch (err) {
+      console.error("updateImageOnly error:", err);
+      // DB update failed, so remove the newly saved copy and keep the old image
+      if(saved) await window.api.deleteImg(saved);
+      setMsg("Could not update the image");
+      setModal(true);
+    }
   }
 
   function handleDelete(item){
@@ -164,6 +207,31 @@ function Update() {
     </div>
     </div>
 
+    <div className="popup-fix" style={
+      popupImg ? {display:"block"} : {display:"none"}
+    }>
+      <div className="popup">
+       <h2>{popupData.title}</h2>
+       {getImgSrc(popupData.img) && !imgFailed ? (
+         <img
+           src={getImgSrc(popupData.img)}
+           alt={popupData.title}
+           style={{maxWidth:"100%", maxHeight:"60vh", objectFit:"contain", display:"block", margin:"0 auto 12px"}}
+           onError={()=>setImgFailed(true)}
+         />
+       ) : (
+         <p style={{textAlign:"center"}}>No image available for this item</p>
+       )}
+       <button className='popup-up' onClick={updateImageOnly}>
+        {getImgSrc(popupData.img) ? "Change Image" : "Add Image"}
+       </button>
+       <button className='popup-close' onClick={()=>{
+        setPopupImg(false);
+        setPopupData([]);
+       }}>Close</button>
+    </div>
+    </div>
+
      <div className="popup-fix" style={
       popupDel ? {display:"block"} : {display:"none"}
     }>
@@ -235,7 +303,7 @@ function Update() {
             ) : (
               filteredItems.map((item)=>{
                 return <tr key={item.id}>
-                  <td>{item.title}</td>
+                  <td style={{cursor:"pointer"}} onClick={()=>handleImage(item)}>{item.title}</td>
                   <td className='available'>{item.qty}{getUnit(item.unit) ? ` ${getUnit(item.unit)}` : ""}</td>
                   <td>Rs. {item.price}</td>
                   <td>Rs. {item.sale_price}</td>

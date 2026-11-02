@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld("db", {
   getTotalDay : (date)=> ipcRenderer.invoke("db:getTotalDay",date),
   getPages : (date)=>ipcRenderer.invoke("db:getPages",date),
   updateItem : (item)=>ipcRenderer.invoke("db:updateItem",item),
+  updateItemImage : (obj) => ipcRenderer.invoke("db:updateItemImage",obj),
   deleteItem : (id)=>ipcRenderer.invoke("db:deleteItem",id),
   getShopItems : (obj) => ipcRenderer.invoke("db:getShopItems",obj),
   insertItem : (item) => ipcRenderer.invoke("db:insertItem",item),
@@ -21,6 +22,7 @@ contextBridge.exposeInMainWorld("db", {
 });
 contextBridge.exposeInMainWorld("api",{
   saveImg: (path)=>ipcRenderer.invoke("api:saveImg",path),
+  deleteImg: (path) => ipcRenderer.invoke("api:deleteImg",path),
   selectFile: () => ipcRenderer.invoke("dialog:openFile"),
   printBill: (obj) => ipcRenderer.invoke("api:printR",obj),
   listPrinters: () => ipcRenderer.invoke('print:listPrinters'),
