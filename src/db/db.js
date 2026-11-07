@@ -193,7 +193,8 @@ export function addbill(items){
         const sale_id= Date.now();
         const queries = items.map(item => {
            return new Promise((res,rej)=>{
-            db.run("INSERT INTO sales (item_id,price,sale_price,qty,sale_id,is_deleted) VALUES (?,?,?,?,?,0)", [item.id,item.price,item.sale_price,item.sqty,sale_id], function (err) {
+            if(item.title.trim().toLowerCase() !== 'shopping'){
+              db.run("INSERT INTO sales (item_id,price,sale_price,qty,sale_id,is_deleted) VALUES (?,?,?,?,?,0)", [item.id,item.price,item.sale_price,item.sqty,sale_id], function (err) {
        
             if (err) return rej(err);
             db.run("UPDATE items SET qty=qty-? WHERE id=?", [item.sqty,item.id], function (err) {
@@ -202,6 +203,13 @@ export function addbill(items){
               else res();
             });
             });
+            }else{
+              
+            db.run("UPDATE items SET qty=qty-? WHERE id=?", [item.sqty,item.id], function (err) {
+                  if (err) rej(err);
+                  else res();
+                  });
+            }
            });
             
     });
@@ -247,7 +255,7 @@ export function getSale(date,offset){
   return new Promise((resolve,reject)=>{
     const sql = `
       SELECT items.title, sales.qty, sales.price, sales.sale_price, sales.sale_id,
-             sales.created_at, IFNULL(sales.is_deleted, 0) AS is_deleted
+             sales.created_at, IFNULL(sales.is_deleted, 0) AS is_deleted,items.company
       FROM sales
       JOIN (
         SELECT DISTINCT sale_id FROM sales

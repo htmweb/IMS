@@ -169,9 +169,10 @@ function Home() {
 
                   {items.map((item, i) => {
                     total += item.sale_price * item.qty;
+                    console.log(item);
                     return (
                       <tr key={i} style={bg}>
-                        <td>{item.title}</td>
+                        <td>{item.title} - {item.company}</td>
                         <td>{item.qty}</td>
                         <td>{item.price}</td>
                         <td>{item.sale_price}</td>

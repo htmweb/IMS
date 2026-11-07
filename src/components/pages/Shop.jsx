@@ -243,7 +243,7 @@ function Shop() {
       if(shown === i.unit) return {...i, sqty:q};
       return {...i, unit:shown, sqty:q, sale_price:(i.sale_price*baseQty(i))/q};
     });
-
+    
     try{
       await window.api.printBill({items:printItems,total});
     }catch(e){
