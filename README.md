@@ -32,12 +32,13 @@ A fast, offline-first inventory management and Point-of-Sale (POS) billing appli
 * npm or yarn
 * Configured ESC/POS compatible thermal printer (USB / Network)
 
-### Installation
 ## ⚠️ Special Requirement
 
 To run the built software properly, the `node_modules` directory **must** be located at:
 
 `C:\node_modules_global`
+
+### Installation
 
 1. **Clone the repository:**
    ```bash
