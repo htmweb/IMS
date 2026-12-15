@@ -38,6 +38,9 @@ To run the built software properly, the `node_modules` directory **must** be loc
 
 `C:\node_modules_global`
 
+*Note: If this path is not set up, Electron.js will not be able to locate the SQLite modules and the application will fail to run.*
+
+
 ### Installation
 
 1. **Clone the repository:**
