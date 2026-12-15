@@ -1,6 +1,6 @@
 # Shop Inventory & POS Billing System
 
-**Developed by cookiecode**
+**Developed by Heshan Meewalaarachchi as a product of my startup, CookieCode.**
 
 A fast, offline-first inventory management and Point-of-Sale (POS) billing application built specifically for retail shops. It streamlines daily store operations by combining local SQLite stock tracking with instant thermal receipt printing.
 
